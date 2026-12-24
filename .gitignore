@@ -4,3 +4,16 @@ sdxl/
 *.dduf
 art/
 son/
+.gradle/
+build/
+.idea/
+*.iml
+.DS_Store
+local.properties
+*.jks
+*.p8
+*.keystore
+keystore.properties
+.kotlin/
+iosApp/*.xcodeproj/
+iosApp/iosApp/Info.plist

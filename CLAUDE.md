@@ -1,6 +1,6 @@
-# Sayılarla boyama
+# Tual: Sayılar ile Boyama
 
-Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra Android. Ad henüz seçilmedi.
+Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra Android. Mağaza adı **Tual: Sayılar ile Boyama**, telefonda **Tual**, App Store alt başlığı "Dinlendiren sayılarla boyama".
 
 ## Kararlar
 - Boyama görünümü: "dengeli" doz. Parça paletteki renkle boyanır, üstünde ölçülü ışık-gölge ve fırça izi kalır; altındaki resim olduğu gibi açılmaz (`arac/seg2.py`, `LOOK`).
@@ -15,6 +15,23 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 ## Üretim
 `arac/` içinde sırayla: `gen50.py` (resim, istemler `bolumler.py`), `seri.py` (boyama sayfası). Yöntemin tamamı: `.claude/skills/sayilarla-boyama/SKILL.md`.
 
+## Uygulama
+- Compose Multiplatform: ekranlar ve mantık `shared/src/commonMain/kotlin/akin/tual`; `app/` Android kabuğu, `iosApp/` Swift kabuğu (XcodeGen; `.xcodeproj` ve `Info.plist` depoya girmez).
+- Paket ve bundle kimliği `akin.ai6` (yayından önce kullanıcıya teyit ettir, sonra değişmez). Sürüm `gradle.properties`.
+- Bölüm dosyaları `arac/paketle.py` ile üretilir: `composeResources/files/bolum/BNN.tual` (parça sınırları, vektör), `BNN.webp` (boyanmış resim), `kNN`/`cNN` küçük resimler, `liste.json`. Elle değiştirme.
+- Kayıt: `user.json` (`UserState`; alan eklerken varsayılan ver, ad değiştirme) + bölüm başına `bolum-NN.txt` (boyama sırası). Parça sırası değişirse eski kayıtlar bozulur: yayından sonra `BNN.tual` yeniden üretilmez.
+- Metinler `Strings.kt` içinde Türkçe + İngilizce. `testTag` adları testlerin ve XCUITest'in ortak adıdır.
+- Bilerek yok: müzik, iCloud düğmesi, reklam, satın alma, "Bize yaz", "Puanla", gizlilik bağlantısı. Kimlik ve adresler gelmeden ölü düğme koyma (Apple 2.1).
+- Simge `tasarim/simge/` (buz kraliçesi, yüzü boyalı; `logo.py 77 97` → `logo7.py` → `simge_yaz.py`).
+
+```bash
+export LC_ALL=C.UTF-8
+./gradlew :app:testDebugUnitTest                      # testler
+SHOTS=/tmp/shots ./gradlew :app:testDebugUnitTest     # testler + ekran görüntüleri
+./gradlew :app:assembleDebug :shared:compileKotlinIosArm64
+```
+iPhone derlemesi: Actions → "iOS derleme ve deneme" (elle) ya da `iosApp/DENEME` değiştirip göndermek. Depo gizli olduğundan Mac dakikası kotadan 10 kat düşer; gereksiz çalıştırma.
+
 ## Durum
 - İlk 50 bölüm hazır ve gözle kontrol edildi: `bolumler/50_bolum.jpg`. Arayüz taslağı: `tasarim/arayuz.jpg` (10 ekran).
-- iPhone uygulamasının kodu henüz yok.
+- Uygulamanın ilk sürümü yazıldı; mağazaya henüz gönderilmedi.

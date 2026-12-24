@@ -34,3 +34,18 @@ Sık çıkan kusurlar ve çözümü:
 - **Hedef parçaya ulaşmayan sade resim:** daha ince bölmek işe yaramıyor; resmi daha kolay bir sıraya al, zor sıraya ayrıntılı resim koy (dükkân, maske, çarşı).
 
 Uzun üretimde arka plan işleri 2 saatte durur: betik biten dosyaları atlamalı ki kaldığı yerden sürsün. Resim başına süre 3-5 dakika.
+
+## Uygulamaya çevirme (Compose Multiplatform, iPhone + Android)
+- Parça haritasını piksel olarak taşıma: sınırları ortak yaylara ayırıp vektör yaz (`arac/paketle.py`). Komşu parçalar aynı yayı paylaşır, aralarında boşluk kalmaz, 12 kat yakınlaştırmada bile kenar keskindir. 50 bölüm 18 MB tutar.
+- Boyanan sayfa tek bir bitmap'tir; yalnız yeni parça üstüne işlenir. Compose Android'de aynı bitmap'in değiştiğini anlamaz: yanında artan bir `version` durumu okut. iOS'ta çizilen bitmap değişmez olmalıdır (`makeClone` + `setImmutable`).
+- Boyama dokunuşu: önce parmağın altındaki parça, seçili renk değilse 18 dp çevrede seçili renkte boş parça ara. Küçük parçalar böyle boyanabilir kalır.
+- Animasyon döngüsünü yalnız dolan parça varken çalıştır (`snapshotFlow`), yoksa boşta pil harcar.
+- İpucu: seçili rengin bir parçasına yakınlaş, kenarını kalın çiz.
+- Kayıt: parça numaralarının boyama sırası. Hem kaldığı yerden devam, hem "baştan izle" bundan çıkar.
+- iPhone'da boyama ekranında kenardan geri kaydırmayı kapat; yanlışlıkla çıkış yapar.
+- Lucide simge yollarını birleştirirken her alt yolu mutlak `M x y` ile başlat ve sonrasına `l` yaz: `m2 8 2 2` → `M2 8l2 2`.
+- Testler: 50 bölümün hepsi okunur, parçaların toplam alanı sayfaya eşittir, her parçaya kendi numarasından dokunulabilir.
+- Robolectric indirmesi 429 verirse `android-all-instrumented` dosyalarını Google aynasından `~/.m2` içine koy.
+
+## Uygulama simgesi
+Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yakın plan yüz, yüzün tamamı boyalı, yan tarafı numaralı ve boş. Az ve kalın çizgi, en çok 4 numara; 60 pikselde kontrol et.
