@@ -1,0 +1,28 @@
+---
+name: sayilarla-boyama
+description: Yapay zekâ ile resim üretip sayılarla boyama sayfasına çevirme. Bulut ortamında ücretsiz SDXL çalıştırma, resmi numaralı parçalara bölme, zorluk ayarı, boya görünümü ve kalite kontrolü. Boyama oyunu, resim üretimi, oyun görseli veya bölüm ekleme isteklerinde kullan.
+---
+
+# Sayılarla boyama: yöntem
+
+## Resim üretimi (GPU ve anahtar gerekmez)
+- huggingface kapalıysa SDXL 1.0 Docker'ın resmî deposundan iner: `registry-1.docker.io/v2/ai/stable-diffusion` (`latest`, tek katman, yaklaşık 7 GB, `.dduf`). DDUF bir zip dosyasıdır: `python3 -m zipfile -e` ile aç, `from_pretrained(klasör)` ile yükle. Yeni diffusers DDUF'u doğrudan okumaz.
+- AMX destekli 4 çekirdekte `bfloat16` + `channels_last`, VAE float32 + tiling: 832×1216 resim, 22-26 adım, 3-6 dakika. İlk yükleme birkaç dakika sürebilir.
+- Son adımlarda negatif istemi kapatmak (`callback_on_step_end`) süreyi yaklaşık üçte bir kısaltır.
+- Lisans CreativeML Open RAIL++-M: çıktı üzerinde hak talep etmez, Ek A'daki yasaklara uyulur.
+- İstemde "crisp clean edges, clearly separated shapes" boyamaya uygun resim verir.
+
+## Boyama sayfası
+1. Mean-shift ile yumuşat, Lab renk uzayında ince böl (k-means), renk maskelerini bulanıklaştırıp en güçlüyü seç: kenarlar tırtıksız olur.
+2. Küçük ve ince parçaları rengi en yakın komşuya kat; Ward birleştirmesiyle hedef sayıya in.
+3. Paleti piksellerden değil **son parçaların renklerinden** hesapla. Yoksa yanlış numaralı lekeler çıkar.
+4. Numara seçiminde renk tonu parlaklıktan ağır basmalı (`TON`), yoksa sarı yer yeşile atanır.
+5. Tek komşunun içinde kalan, rengi tutmayan parçayı temizle (`clean`).
+6. Hedefin biraz üstünde bölüp en küçükleri katarak tam sayıya in: bölüm zorluğu düzenli artar.
+7. Portrede ten için ayrı renkler ayır ve geçişi yumuşat, yoksa yüz yamalı durur.
+
+## Görünüm
+Altındaki resmi açmak yapay duruyor. Palet rengi + %55 ışık-gölge + %35 renk farkı + parça başına yönlü fırça izi doğal görünüyor. Gerçekçilik fotoğraftan değil parça sayısından gelmeli.
+
+## Kontrol
+Her resme gözle bak: fazla bacak veya parmak, yazı, bozuk yüz, yersiz leke. Beğenmediğini tohumu değiştirip yeniden üret.

@@ -1,0 +1,6 @@
+__pycache__/
+node_modules/
+sdxl/
+*.dduf
+art/
+son/
