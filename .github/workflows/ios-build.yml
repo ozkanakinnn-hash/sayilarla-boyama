@@ -44,4 +44,5 @@ jobs:
           for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 65 "$f" --out "${f%.png}.jpg" >/dev/null; echo "IMG_BEGIN ${f%.png}"; base64 -b 400 -i "${f%.png}.jpg" | sed 's/^/IMG:/'; done
       - name: Hata ayrıntısı
         if: failure()
-        run: grep -E "error:|^e: |failed|What went wrong" -A4 test.log | tail -80 || true
+        run: |
+          grep -E "error:|^e: |failed|What went wrong" -A4 test.log | tail -80 || true

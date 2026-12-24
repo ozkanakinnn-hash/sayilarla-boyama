@@ -138,7 +138,7 @@ class ScreensTest {
     tap("play"); waitSession(); shot("$prefix-2-boyama")
     rule.onNodeWithTag("canvas").performTouchInput { val c = center; down(0, c - Offset(60f, 60f)); down(1, c + Offset(60f, 60f)); for (i in 1..10) { updatePointerTo(0, c - Offset(60f + i * 16, 60f + i * 16)); updatePointerTo(1, c + Offset(60f + i * 16, 60f + i * 16)); move() }; up(0); up(1) }
     shot("$prefix-3-yakin"); tap("back"); rule.waitForIdle()
-    tap("tab_daily"); shot("$prefix-4-gunun-resmi"); tap("tab_gallery"); shot("$prefix-5-galeri"); tap("tab_settings"); shot("$prefix-6-ayarlar")
+    tap("tab_daily"); shot("$prefix-4-gunun-resmi"); tap("tab_gallery"); rule.waitUntil(10_000) { app.previews[6] != null }; shot("$prefix-5-galeri"); tap("tab_settings"); shot("$prefix-6-ayarlar")
   }
   @Test fun `ekran turu açık tema`() { val (u, o) = demo(); tour("acik", u, o) }
   @Test fun `ekran turu koyu tema ve İngilizce`() { val (u, o) = demo(); tour("koyu", u.copy(settings = Settings(theme = ThemeMode.DARK, lang = "en")), o) }

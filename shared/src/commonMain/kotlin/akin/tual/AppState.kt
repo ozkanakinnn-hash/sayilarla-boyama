@@ -125,7 +125,7 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
     if (count == 0 || previews[no]?.first == count) return
     runCatching {
       val (level, art) = read(no); val order = orderOf(level)
-      previews[no] = count to withContext(work) { Painter(level, art, .6f).also { it.paint(order) }.page }
+      previews[no] = count to if (isDone(no)) art else withContext(work) { Painter(level, art, .6f).also { it.paint(order) }.page }
     }
   }
 
