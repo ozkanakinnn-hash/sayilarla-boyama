@@ -51,7 +51,7 @@ Uzun üretimde arka plan işleri 2 saatte durur: betik biten dosyaları atlamal�
 Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yakın plan yüz, yüzün tamamı boyalı, yan tarafı numaralı ve boş. Az ve kalın çizgi, en çok 4 numara; 60 pikselde kontrol et.
 
 ## Oyun kuralları (kullanıcı testinden)
-- Sürekli yardım (vurgu, kendiliğinden renk değişimi) sıkıcı bulundu. İlk 3 bölüm öğretir, sonrası serbest: yanlış boyanabilir, bitişte başarı yüzdesi ve "Yanlışları düzelt" çıkar.
+- Sürekli yardım (vurgu, kendiliğinden renk değişimi) sıkıcı bulundu. İlk 3 bölüm öğretir, sonrası serbest ama kademeli: 4–20 arasında her rengin altında kaç yerde daha kullanılacağı yazar, 21'den sonra yazmaz (yardımın birden kesilmesi "çok zor" bulundu). Yanlış boyanabilir, bitişte başarı yüzdesi ve "Yanlışları düzelt" çıkar.
 - Yanlış renk çizimi: resmin ışık-gölgesi korunur, renk farkı (`seçilen - gerçek`) renk matrisiyle eklenir; ayrı resim gerekmez.
 - Yardımsız bölümde dolaylı ipuçlarını da kapat: renk başına kalan sayısı, biten renk işareti, renk bitti sesi.
 - Boyama sesi yüksek geldi: telefon sesinin en çok beşte biri.

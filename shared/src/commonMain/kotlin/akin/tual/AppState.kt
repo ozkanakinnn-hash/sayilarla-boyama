@@ -13,6 +13,7 @@ import akin.tual.model.Stroke
 import akin.tual.model.UserState
 import akin.tual.model.accuracy
 import akin.tual.model.assisted
+import akin.tual.model.counted
 import akin.tual.model.dailyLevel
 import akin.tual.model.decodeOrder
 import akin.tual.model.encodeOrder
@@ -66,8 +67,10 @@ class Session(val level: Level, val art: ImageBitmap, order: List<Stroke>) {
   val painter = Painter(level, art).also { if (order.isNotEmpty()) it.paint(order) }
   /** Her numaradan kalan boş parça sayısı */
   val left = mutableStateListOf<Int>().also { l -> level.byColor.forEach { c -> l.add(c.count { r -> !filled[r.index] }) } }
-  val assisted = assisted(level.no)
+  val assisted = assisted(level.no); val counted = counted(level.no)
   var color by mutableStateOf(if (assisted) left.indexOfFirst { it > 0 }.coerceAtLeast(0) else order.lastOrNull()?.color ?: 0)
+  /** Renklerin daha kaç yerde kullanılacağı: numaranın parça sayısından o renkle yapılan boyamalar düşülür. Yanlış yere sürülen de sayılır, yani yanlışı söylemez. */
+  fun uses() = IntArray(level.palette.size) { level.byColor[it].size }.also { u -> order.forEach { s -> if (u[s.color] > 0) u[s.color]-- } }
   val total get() = level.regions.size
   val done get() = order.size == total
   /** Oyuncunun boyadığı haliyle bitmiş resim */
@@ -129,8 +132,8 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   private fun save(u: UserState) { user = u; platform.files.write(USER, AppJson.encodeToString(UserState.serializer(), u)) }
   fun update(change: (Settings) -> Settings) = save(user.copy(settings = change(settings)))
   /** Bölümün ilk açıklaması; görüldüyse null */
-  fun tip(assisted: Boolean) = if (assisted) strings.tutorial.takeIf { !user.tutorialDone } else strings.freeTip.takeIf { !user.freeTipDone }
-  fun tipSeen(assisted: Boolean) { if (tip(assisted) != null) save(if (assisted) user.copy(tutorialDone = true) else user.copy(freeTipDone = true)) }
+  fun tip(s: Session) = when { s.assisted -> strings.tutorial.takeIf { !user.tutorialDone }; s.counted -> strings.freeTip.takeIf { !user.freeTipDone }; else -> strings.bareTip.takeIf { !user.bareTipDone } }
+  fun tipSeen(s: Session) { if (tip(s) != null) save(when { s.assisted -> user.copy(tutorialDone = true); s.counted -> user.copy(freeTipDone = true); else -> user.copy(bareTipDone = true) }) }
 
   fun haptic(kind: Haptic) { if (settings.vibration) platform.haptic(kind) }
   private fun play(s: Sound) { if (settings.sound) platform.play(s) }

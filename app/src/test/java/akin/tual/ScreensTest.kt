@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -55,7 +56,7 @@ class ScreensTest {
   private val ads = FakeAds()
   private fun truth(n: Int) = Level.parse(n, File(levelDir, "B%02d.tual".format(n)).readBytes()).truth
 
-  private fun start(u: UserState = UserState(tutorialDone = true, freeTipDone = true), orders: Map<Int, List<Int>> = emptyMap(), wrongs: Map<Int, String> = emptyMap()) {
+  private fun start(u: UserState = UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true), orders: Map<Int, List<Int>> = emptyMap(), wrongs: Map<Int, String> = emptyMap()) {
     platform.files.write("user.json", AppJson.encodeToString(UserState.serializer(), u))
     orders.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o.joinToString(",")) }
     wrongs.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o) }
@@ -92,7 +93,7 @@ class ScreensTest {
   }
 
   @Test fun `son parça boyanınca resim biter, ipucu kazanılır, galeriye girer`() {
-    val n = 89; start(UserState(tutorialDone = true, freeTipDone = true, levels = mapOf(1 to Progress(count = n - 1))), mapOf(1 to (0 until n - 1).toList())); tap("play"); waitSession()
+    val n = 89; start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, levels = mapOf(1 to Progress(count = n - 1))), mapOf(1 to (0 until n - 1).toList())); tap("play"); waitSession()
     val s = app.session!!; val r = s.level.regions[n - 1]; assertEquals(r.color, s.color)
     touch(r.label); rule.waitForIdle(); assertEquals(n, s.order.size); rule.waitUntil(10_000) { app.screen is Screen.Finish }; rule.waitForIdle()
     rule.onNodeWithTag("result_title").assertTextContains("Şakayık bitti"); assertEquals(5 + HINTS_PER_PICTURE, app.user.hints); assertTrue(app.isDone(1))
@@ -110,8 +111,24 @@ class ScreensTest {
     assertEquals(listOf(Stroke(r.index, 1)), s.order.toList()); assertFalse(Haptic.WRONG in platform.haptics)
     tap("color_3"); touch(r.label); rule.waitForIdle() // üstüne doğrusunu sürer
     assertEquals(listOf(Stroke(r.index, 3)), s.order.toList()); assertEquals(3, s.color)
+    val all = s.level.byColor[3].size; rule.onNodeWithTag("uses_3", true).onChild().assertTextContains("×${all - 1}")
     s.level.byColor[3].filter { it != r }.forEach { rule.runOnUiThread { app.fill(it) } }
     assertEquals(3, s.color); tap("back"); rule.waitForIdle(); assertEquals(s.order.joinToString(",") { "${it.region}" }, platform.files.read("bolum-04.txt"))
+  }
+
+  @Test fun `kaç yerde kullanılacağı 4 ile 20 arasında yazar, 21 ve sonrasında yazmaz`() {
+    start()
+    listOf(3 to false, 4 to true, 20 to true, 21 to false).forEach { (n, on) ->
+      rule.runOnUiThread { app.open(n) }; waitSession(); val c = app.session!!.color
+      if (on) rule.onNodeWithTag("uses_$c", true).assertExists() else rule.onNodeWithTag("uses_$c", true).assertDoesNotExist()
+      if (n > 3) shot("sayac-$n"); tap("back"); rule.waitForIdle()
+    }
+  }
+
+  @Test fun `kalan yer sayısı yanlışı ele vermez`() {
+    start(); rule.runOnUiThread { app.open(4) }; waitSession(); val s = app.session!!; val before = s.uses()
+    val wrong = s.level.byColor[3].first(); rule.runOnUiThread { s.color = 1; app.fill(wrong) }
+    assertEquals(before[1] - 1, s.uses()[1]); assertEquals(before[3], s.uses()[3])
   }
 
   @Test fun `yanlışlar yüzdeyle bildirilir ve düzeltilebilir`() {
@@ -141,7 +158,7 @@ class ScreensTest {
   }
 
   @Test fun `ipucu yakınlaştırır ve hakkı bitince uyarır`() {
-    start(UserState(tutorialDone = true, freeTipDone = true, hints = 1)); tap("play"); waitSession()
+    start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, hints = 1)); tap("play"); waitSession()
     tap("hint"); rule.waitForIdle(); assertEquals(0, app.user.hints)
     tap("hint"); rule.waitForIdle(); rule.onNodeWithText(Tr.noHints).assertIsDisplayed(); shot("ipucu")
     tap("fit"); rule.waitForIdle()
@@ -157,7 +174,7 @@ class ScreensTest {
   }
 
   @Test fun `menüden baştan başlanır, ayarlar uygulanır`() {
-    start(UserState(tutorialDone = true, freeTipDone = true, levels = mapOf(1 to Progress(count = 3))), mapOf(1 to listOf(0, 1, 2))); tap("play"); waitSession()
+    start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, levels = mapOf(1 to Progress(count = 3))), mapOf(1 to listOf(0, 1, 2))); tap("play"); waitSession()
     tap("menu"); rule.waitForIdle(); shot("menu"); tap("menu_big"); assertTrue(app.settings.bigNumbers)
     tap("menu_restart"); rule.waitForIdle(); tap("confirm_yes"); rule.waitForIdle(); assertEquals(0, app.session!!.order.size); assertEquals("", platform.files.read("bolum-01.txt"))
     tap("back"); tap("tab_settings"); rule.onNodeWithTag("set_theme").performScrollTo(); tap("set_theme"); rule.waitForIdle(); tap("theme_dark"); assertEquals(ThemeMode.DARK, app.settings.theme)
@@ -172,7 +189,7 @@ class ScreensTest {
   private fun demo(): Pair<UserState, Map<Int, List<Int>>> {
     val l = Level.parse(7, File(levelDir, "B07.tual").readBytes()); val order = l.regions.sortedBy { (it.color * 7) % 19 * 1000 + it.index }.map { it.index }.take(96)
     val done = (1..6).associateWith { Progress(count = 999, doneAt = 1000L + it, finishes = 1) }; val d = platform.day
-    return UserState(tutorialDone = true, freeTipDone = true, last = 7, hints = 8, levels = done + (7 to Progress(count = 96)), days = (d - 3..d).toSet(), daily = setOf(d - 1, d - 2, d - 3)) to mapOf(7 to order)
+    return UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, last = 7, hints = 8, levels = done + (7 to Progress(count = 96)), days = (d - 3..d).toSet(), daily = setOf(d - 1, d - 2, d - 3)) to mapOf(7 to order)
   }
 
   private fun tour(prefix: String, u: UserState, o: Map<Int, List<Int>>) {

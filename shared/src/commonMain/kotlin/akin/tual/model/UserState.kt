@@ -32,6 +32,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
   val tutorialDone: Boolean = false,
   /** Yardımsız bölümlerin açıklaması görüldü */
   val freeTipDone: Boolean = false,
+  val bareTipDone: Boolean = false,
   /** Bitiş ekranından yapılan bölüm geçişi sayısı ve son tam ekran reklamın çıktığı geçiş */
   val passed: Int = 0,
   val lastAd: Int = 0,
@@ -60,6 +61,9 @@ fun decodeOrder(text: String?, truth: List<Int>, colors: Int): List<Stroke> = te
 /** İlk bölümlerde seçili renk vurgulanır, renk bitince sıradakine geçilir ve yanlış renk boyanmaz. Sonrasında oyuncu kendi bulur. */
 const val ASSISTED_LEVELS = 3
 fun assisted(no: Int) = no <= ASSISTED_LEVELS
+/** Yardımlı bölümlerden sonra, bu bölüme kadar her rengin altında kaç yerde daha kullanılacağı yazar; sonrasında o da yoktur. */
+const val COUNTED_LEVELS = 20
+fun counted(no: Int) = no in ASSISTED_LEVELS + 1..COUNTED_LEVELS
 
 /** Doğru boyanan parça yüzdesi; tek yanlış bile varsa 100 olmaz. */
 fun accuracy(total: Int, wrong: Int) = if (wrong == 0) 100 else ((total - wrong) * 100 / total).coerceAtMost(99)

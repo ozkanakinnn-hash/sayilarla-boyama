@@ -5,7 +5,7 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 ## Kararlar
 - Boyama görünümü: "dengeli" doz. Parça paletteki renkle boyanır, üstünde ölçülü ışık-gölge ve fırça izi kalır; altındaki resim olduğu gibi açılmaz (`arac/seg2.py`, `LOOK`).
 - Bölüm ilerledikçe renk (16 → 48) ve parça (89 → 971) sayısı artar (`arac/seri.py`, `HEDEF`).
-- İlk 3 bölüm yardımlı (`ASSISTED_LEVELS`): seçili renk vurgulanır, renk bitince sıradakine geçilir, yanlış renk boyanmaz. 4. bölümden sonra hiçbir yardım ya da yanlış uyarısı yok: oyuncu rengi ve parçayı kendi bulur, yanlış renk boyanır, sonuç yalnız bitişte başarı yüzdesiyle görülür. Renk şeridi, kalan sayısı, ses ve titreşim de yanlışı ele vermemeli.
+- İlk 3 bölüm yardımlı (`ASSISTED_LEVELS`): seçili renk vurgulanır, renk bitince sıradakine geçilir, yanlış renk boyanmaz. 4–20. bölümlerde her rengin altında kaç yerde daha kullanılacağı yazar (`COUNTED_LEVELS`), 21'den sonra o da yok. 4. bölümden sonra vurgu ve yanlış uyarısı yok: oyuncu rengi ve parçayı kendi bulur, yanlış renk boyanır, sonuç yalnız bitişte başarı yüzdesiyle görülür. Renk şeridi, sayaç (yalnız yapılan boyamayı düşer), kalan sayısı, ses ve titreşim de yanlışı ele vermemeli.
 - Sesler kısık: `SOUND_VOLUME` telefon sesinin beşte biri.
 - Reklam: 5 bölüm geçişinden sonra her iki geçişte tam ekran + arka plandan dönüşte. Kod hazır, kapalı: `docs/REKLAM.md`. İleride: ödüllü reklamla ipucu, tek seferlik "Reklamsız" satışı.
 - "Bizi puanla, destek ol": yalnız iPhone, 3 bölümden sonra; `APP_STORE_ID` girilince görünür. Açılır pencereyle puan isteme (Apple 5.6.1).

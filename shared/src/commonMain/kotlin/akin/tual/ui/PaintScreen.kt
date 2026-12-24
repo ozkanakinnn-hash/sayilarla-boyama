@@ -144,12 +144,12 @@ import kotlin.time.ExperimentalTime
           when {
             r == null || s.done || s.filled[r.index] && (s.assisted || s.colors[r.index] == s.color) -> null
             s.assisted && r.color != s.color -> { app.haptic(Haptic.WRONG); say(t.wrongNumber(r.color + 1)); null }
-            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tipSeen(s.assisted); if (app.fill(r)) ending = true; r }
+            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tipSeen(s); if (app.fill(r)) ending = true; r }
           }
         },
         onHold = { at -> if (s.assisted) s.level.regionAt(at)?.let { if (!s.filled[it.index]) { s.color = it.color; app.haptic(Haptic.TICK) } } },
       )
-      val tip = note ?: app.tip(s.assisted)
+      val tip = note ?: app.tip(s)
       androidx.compose.animation.AnimatedVisibility(tip != null, Modifier.align(Alignment.BottomCenter).padding(14.dp), enter = fadeIn(), exit = fadeOut()) {
         var shown by remember { mutableStateOf("") }; if (tip != null) shown = tip
         Text(shown, type.label, Modifier.widthIn(max = 420.dp).shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (p.dark) p.card else p.ink).padding(16.dp, 11.dp).testTag("note"), Color.White, TextAlign.Center)
@@ -178,22 +178,28 @@ import kotlin.time.ExperimentalTime
 @Composable private fun Colors(s: Session) {
   val p = LocalPalette.current; val list = rememberLazyListState(); val t = LocalStrings.current
   val order by remember(s) { derivedStateOf { s.left.indices.sortedBy { if (!s.assisted || s.left[it] > 0) it else it + 1000 } } }
+  val uses by remember(s) { derivedStateOf { if (s.counted) s.uses() else null } }
   LaunchedEffect(s, if (s.assisted) s.color else 0) { list.animateScrollToItem((order.indexOf(s.color) - 2).coerceAtLeast(0)) }
   LazyRow(state = list, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().testTag("colors")) {
     items(order, { it }) { i ->
       val c = s.level.palette[i]; val total = s.level.byColor[i].size; val left = if (s.assisted) s.left[i] else total; val on = i == s.color && left > 0
       val ring by animateFloatAsState(if (!on) 0f else if (s.assisted) (total - left) / total.toFloat() else 1f)
+      Column(Modifier.animateItem(), horizontalAlignment = Alignment.CenterHorizontally) {
       Box(
-        Modifier.animateItem().size(64.dp).drawBehind {
+        Modifier.size(64.dp).drawBehind {
           if (on) {
             val w = 4.5.dp.toPx(); val o = Offset(w / 2, w / 2); val z = Size(size.width - w, size.height - w)
             drawArc(p.line, 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360 * ring.coerceAtLeast(.02f), false, o, z, style = Stroke(w, cap = StrokeCap.Round))
           }
         }.padding(if (on) 7.5.dp else 5.dp).clip(CircleShape).background(if (left > 0) c else p.soft).border(1.dp, p.ink.copy(alpha = .14f), CircleShape)
-          .clickable(enabled = left > 0, role = Role.RadioButton) { s.color = i }.testTag("color_$i").semantics { contentDescription = if (s.assisted) "${i + 1}, ${t.left(left)}" else "${i + 1}"; selected = on },
+          .clickable(enabled = left > 0, role = Role.RadioButton) { s.color = i }.testTag("color_$i").semantics { contentDescription = if (s.assisted) "${i + 1}, ${t.left(left)}" else uses?.let { "${i + 1}, ${t.uses(it[i])}" } ?: "${i + 1}"; selected = on },
         Alignment.Center,
       ) {
         if (left > 0) Text("${i + 1}", LocalType.current.h2, color = if (c.luminance() > .3f) Color(0xFF1B1A22) else Color.White) else Icon(Icons.Check, 25.dp, p.muted)
+      }
+      uses?.let { u -> // renk numarasıyla karışmasın diye çarpı işaretiyle; bitince onay
+        Box(Modifier.heightIn(min = 20.dp).testTag("uses_$i"), Alignment.Center) { if (u[i] > 0) Text("×${u[i]}", LocalType.current.label, color = if (on) p.accent else p.muted) else Icon(Icons.Check, 16.dp, p.muted) }
+      }
       }
     }
   }

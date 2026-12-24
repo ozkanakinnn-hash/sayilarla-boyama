@@ -19,7 +19,9 @@ interface Strings {
   val menuTitle: String; val showFinished: String; val bigNumbers: String; val sound: String
   val restart: String; val restartAsk: String; val restartText: String; val cancel: String; val backToPaint: String; val toLevels: String
   fun wrongNumber(n: Int): String
-  val noHints: String; val tutorial: String; val freeTip: String
+  val noHints: String; val tutorial: String; val freeTip: String; val bareTip: String
+  /** Rengin daha kaç yerde kullanılacağı */
+  fun uses(n: Int): String
   fun finished(name: String): String
   fun finishedText(parts: Int, colors: Int): String
   /** Başarı yüzdesinin altındaki küçük etiket */
@@ -67,7 +69,9 @@ object Tr : Strings {
   override fun wrongNumber(n: Int) = "Bu parçanın numarası $n"
   override val noHints = "İpucun bitti. Bitirdiğin her resim 3 ipucu kazandırır."
   override val tutorial = "Alttan bir renk seç, aynı numaralı parçalara dokun. İki parmağınla yakınlaştır."
-  override val freeTip = "Artık yardım yok: rengi seç, aynı numaralı parçayı kendin bul. Yanlışların bitince belli olur."
+  override val freeTip = "Rengi seç, aynı numaralı parçaları kendin bul. Rengin altındaki sayı, kaç yerde daha kullanılacağını gösterir."
+  override val bareTip = "Bundan sonra kaç yer kaldığı da yazmaz. Rengi seç, aynı numaralı parçaları kendin bul."
+  override fun uses(n: Int) = "$n yerde daha"
   override val success = "başarı"; override fun rightWrong(right: Int, wrong: Int) = "$right parça doğru, $wrong parça yanlış."
   override val allRight = "Bütün parçalar doğru."; override val fixWrong = "Yanlışları düzelt"; override val rate = "Bizi puanla, destek ol"; override val adChoices = "Reklam tercihleri"
   override fun finished(name: String) = "$name bitti"
@@ -118,7 +122,9 @@ object En : Strings {
   override fun wrongNumber(n: Int) = "This part is number $n"
   override val noHints = "You are out of hints. Every picture you finish earns 3 hints."
   override val tutorial = "Pick a color below, then tap the parts with the same number. Pinch to zoom in."
-  override val freeTip = "No more help now: pick a color and find the matching number yourself. Mistakes show at the end."
+  override val freeTip = "Pick a color and find the matching numbers yourself. The count under a color shows how many places are left for it."
+  override val bareTip = "From here on the counts are gone too. Pick a color and find the matching numbers yourself."
+  override fun uses(n: Int) = if (n == 1) "1 more place" else "$n more places"
   override val success = "accuracy"; override fun rightWrong(right: Int, wrong: Int) = "$right parts right, $wrong wrong."
   override val allRight = "Every part is right."; override val fixWrong = "Fix mistakes"; override val rate = "Rate and support us"; override val adChoices = "Ad choices"
   override fun finished(name: String) = "$name finished"
