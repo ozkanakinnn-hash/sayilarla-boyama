@@ -70,3 +70,9 @@ Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yak�
 ## Test hızı
 - Robolectric ekran testlerini iki sınıfa böl (akış, ekran turu) ve `maxParallelForks = 2` ver; saat gerektiren kuralları `AppState(clock = ...)` ile dene.
 - Kotlin'den Swift'e geri çağrı gerekiyorsa blok geçirme; Swift üst düzey bir Kotlin işlevini (`onRewarded()`) çağırsın.
+
+## iPhone'a yükleme (Mac yok, Aralık 2026)
+- Apple anahtarları yalnız Butcee deposunun sırlarında. Yeni uygulama için kullanıcıdan sır isteme: Butcee'ye `<uygulama>-ios.yml` + `<uygulama>/ISLEM` ekle, iş akışı kaynağı `actions/checkout` ile herkese açık depodan alsın (özel depoda Ayaz kalıbı: şifreli paket).
+- `workflow_dispatch` varsayılan olmayan dalda çalışmaz; ISLEM dosyasına `push` tetikleyicisi çalışır.
+- Boş `akin.aiN` numarasını kod aramasıyla değil `durum` ile bul: hesaptaki bütün kimlikleri yazar.
+- Uygulama kaydı (New App) ve App Privacy API ile yapılamaz; ikisini kullanıcı yapar. Önce `kimlik` çalışmalı ki listede çıksın.
