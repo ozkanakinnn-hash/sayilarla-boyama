@@ -26,3 +26,11 @@ Altındaki resmi açmak yapay duruyor. Palet rengi + %55 ışık-gölge + %35 re
 
 ## Kontrol
 Her resme gözle bak: fazla bacak veya parmak, yazı, bozuk yüz, yersiz leke. Beğenmediğini tohumu değiştirip yeniden üret.
+
+Sık çıkan kusurlar ve çözümü:
+- **Göz bebeği kaybolur:** küçük parça diye silinir. Hayvan ve insan yüzlerine yakından bak, `seri.py` içindeki `GOZ` listesine göz elipsini ekle.
+- **Köşede uydurma yazı:** bütün resimlerin alt şeridini tek görselde yan yana dizip bak; yazıyı yandaki dokuyla kapat.
+- **Beyaz çerçeve veya beyaz köşe:** istemi "full bleed scene" ve dolu arka planla yeniden yaz, tohumu değiştir.
+- **Hedef parçaya ulaşmayan sade resim:** daha ince bölmek işe yaramıyor; resmi daha kolay bir sıraya al, zor sıraya ayrıntılı resim koy (dükkân, maske, çarşı).
+
+Uzun üretimde arka plan işleri 2 saatte durur: betik biten dosyaları atlamalı ki kaldığı yerden sürsün. Resim başına süre 3-5 dakika.

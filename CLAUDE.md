@@ -14,3 +14,7 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 
 ## Üretim
 `arac/` içinde sırayla: `gen50.py` (resim, istemler `bolumler.py`), `seri.py` (boyama sayfası). Yöntemin tamamı: `.claude/skills/sayilarla-boyama/SKILL.md`.
+
+## Durum
+- İlk 50 bölüm hazır ve gözle kontrol edildi: `bolumler/50_bolum.jpg`. Arayüz taslağı: `tasarim/arayuz.jpg` (10 ekran).
+- iPhone uygulamasının kodu henüz yok.

@@ -10,6 +10,19 @@ HEDEF = lambda i: (round(np.interp(i, A, [16, 22, 28, 34, 40, 48])), round(np.in
 ALAN = lambda i: np.interp(i, A, [1500, 800, 500, 330, 240, 170]); YAR = lambda i: np.interp(i, A, [9, 7, 6, 5, 4, 4])
 PORTRE = {45, 50}
 H, W = 1824, 1248
+GOZ = {5: [(478, 440, 27, 41), (688, 420, 50, 40)]}     # küçük diye silinen gözler: elips (x, y, yarıçaplar)
+
+def goz(i, q, L, c):
+    """Göz içini açık ve koyu iki renkle yeniden böler; bebek küçük olsa da kalır."""
+    q = q.copy(); yy, xx = np.mgrid[:H, :W]; D = int(np.argmin(c[:, 0]))
+    for x, y, rx, ry in GOZ[i]:
+        m = ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2 < 1; koyu = (cv2.GaussianBlur(L[..., 0], (0, 0), 1.5) < 32) & m
+        ir = m & ~koyu; j = int(np.argmin(np.abs(c - np.median(L[ir], 0)).sum(1))); q[ir] = j; q[koyu] = D
+        lab = measure.label(np.where(m, q, -1), connectivity=1, background=-1)   # kırıntılar öteki renge
+        for r in range(1, lab.max() + 1):
+            p = lab == r
+            if p.sum() < 250: q[p] = D if q[p][0] == j else j
+    return q
 
 def komsu(lab):
     p = np.vstack([np.stack([lab[:, :-1].ravel(), lab[:, 1:].ravel()], 1), np.stack([lab[:-1].ravel(), lab[1:].ravel()], 1)])
@@ -69,6 +82,12 @@ def isle(i):
         elif n1 > N * 1.2: hedef *= max(.6, N * 1.08 / n1)
         kk += k - u
     if en is None: en = ((0, 0), q, c)
+    if i in GOZ:                                 # gözler eklenince de toplam hedefte kalsın
+        for m_ in range(12):
+            g_ = goz(i, kirp(en[1], L, N - m_), L, en[2]); l_ = S.merge(etiket(g_, L)[0], L, 300, 0)
+            say = np.zeros((l_.max() + 1, len(en[2])), int); np.add.at(say, (l_.ravel(), g_.ravel()), 1); g_ = say.argmax(1)[l_]
+            if etiket(g_, L)[2] - 1 <= N: break
+        en = (en[0], g_, en[2])
     q = en[1]; used = np.unique(q); q = np.searchsorted(used, q); k = len(used)
     lab, num, n, area, mean = etiket(q, L); num[0] = 0
     _, dist, rad = S.inner_radius(lab, n); pos = np.array(ndi.maximum_position(dist, lab, np.arange(1, n)))

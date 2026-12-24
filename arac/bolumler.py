@@ -12,7 +12,7 @@ B=[
 ("Tavşan","a cute brown rabbit sitting in a green meadow with white daisies, side view, full body"),
 ("Deniz feneri","a tall white and red lighthouse on a rocky green cliff above blue sea waves, big white clouds, seagulls, full bleed landscape scene"),
 ("Tilki",None,"3_tilki"),
-("Türk kahvesi","a small ornate porcelain cup full of turkish coffee on a saucer, a small copper cezve pot with a long handle beside it, a plate of pink turkish delight cubes, a red rose, embroidered table cloth, still life"),
+("Kahve keyfi","a small ornate porcelain cup full of turkish coffee on a saucer, a small copper cezve pot with a long handle beside it, a plate of pink turkish delight cubes, a red rose, embroidered table cloth, still life"),
 ("Kuğular","two white swans on a calm misty lake with water lilies and reeds at sunrise"),
 ("Orkideler","purple and white orchids in a ceramic pot by a bright window, detailed petals"),
 ("Panda","a panda sitting among bamboo eating leaves, front view, full body, misty mountains"),
