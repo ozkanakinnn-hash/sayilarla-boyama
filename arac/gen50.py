@@ -1,6 +1,6 @@
 import torch,time,os,shutil
 from diffusers import StableDiffusionXLPipeline,DPMSolverMultistepScheduler
-from bolumler import B
+from bolumler import B,TOHUM
 torch.set_num_threads(4)
 STYLE=", highly detailed realistic digital painting, crisp clean edges, clearly separated shapes, rich harmonious colors, soft cinematic light, sharp focus, masterpiece"
 NEG="text, letters, watermark, signature, logo, blurry, noise, grain, low quality, deformed, extra limbs, extra fingers, bad anatomy, frame, border, cropped, nudity"
@@ -18,7 +18,7 @@ for i,b in enumerate(B,1):
     f=f"art/B{i:02d}.png"
     if os.path.exists(f): continue
     if b[1] is None: shutil.copy(f"art/{b[2]}.png",f); continue
-    t=time.time(); seed=1000+i
+    t=time.time(); seed=TOHUM.get(i,1000+i)
     lat=p(b[1]+STYLE,negative_prompt=NEG,width=832,height=1216,num_inference_steps=N,guidance_scale=6.5,generator=torch.Generator().manual_seed(seed),output_type="latent",
           callback_on_step_end=cb,callback_on_step_end_tensor_inputs=["latents","prompt_embeds","add_text_embeds","add_time_ids"]).images
     with torch.no_grad(): im=p.vae.decode(lat.float()/p.vae.config.scaling_factor).sample

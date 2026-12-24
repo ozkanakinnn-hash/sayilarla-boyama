@@ -8,7 +8,7 @@ from bolumler import B
 A = [1, 12, 20, 30, 40, 50]                      # onaylanan numunelerin yeri
 HEDEF = lambda i: (round(np.interp(i, A, [16, 22, 28, 34, 40, 48])), round(np.interp(i, A, [89, 217, 362, 521, 655, 971])))
 ALAN = lambda i: np.interp(i, A, [1500, 800, 500, 330, 240, 170]); YAR = lambda i: np.interp(i, A, [9, 7, 6, 5, 4, 4])
-PORTRE = {49, 50}
+PORTRE = {45, 50}
 H, W = 1824, 1248
 
 def komsu(lab):
