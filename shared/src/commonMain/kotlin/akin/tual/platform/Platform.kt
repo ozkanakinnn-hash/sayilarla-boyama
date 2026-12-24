@@ -9,6 +9,9 @@ interface Files {
 }
 
 enum class Haptic { TICK, SUCCESS, WRONG }
+/** Sesler arka planda kalır: telefonun ses düzeyinin beşte biri. */
+const val SOUND_VOLUME = .2f
+
 enum class Sound(val file: String) { FILL("boya"), COLOR("renk"), FINISH("bitti") }
 
 /** İşletim sistemine özgü işler. iPhone ve Android ayrı ayrı uygular; testlerde sahtesi kullanılır. */
@@ -24,6 +27,9 @@ interface Platform {
   fun loadSound(sound: Sound, wav: ByteArray)
   fun play(sound: Sound)
   fun shareImage(image: ImageBitmap, text: String)
+  /** Mağaza puanlama sayfası açılabiliyor mu (şimdilik yalnız iPhone ve mağaza numarası girilmişse) */
+  val canRate: Boolean
+  fun openRating()
 }
 
 /** Durum çubuğu simgelerini temaya uydurur. */

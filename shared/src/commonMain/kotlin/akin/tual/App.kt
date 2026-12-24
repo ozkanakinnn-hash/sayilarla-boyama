@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
@@ -25,6 +26,7 @@ import androidx.compose.ui.backhandler.BackHandler
 @Composable fun TualApp(app: AppState) {
   val dark = when (app.settings.theme) { ThemeMode.SYSTEM -> isSystemInDarkTheme(); ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
   SystemBars(dark)
+  LaunchedEffect(app) { app.ads.start() }
   CompositionLocalProvider(LocalStrings provides app.strings) {
     TualTheme(dark) {
       Box(Modifier.fillMaxSize().background(LocalPalette.current.bg)) {

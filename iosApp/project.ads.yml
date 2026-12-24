@@ -1,0 +1,29 @@
+# Reklamlı iPhone sürümü: aynı uygulama + AdMob + Google onay formu (UMP).
+#   cd iosApp && xcodegen generate --spec project.ads.yml
+# Aşağıdakiler Google'ın TEST kimlikleridir; yayından önce gerçekleriyle değiştirilir (docs/REKLAM.md).
+include: [project.yml]
+packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    majorVersion: 12.0.0
+  GoogleUserMessagingPlatform:
+    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git
+    majorVersion: 3.0.0
+targets:
+  Tual:
+    dependencies:
+      - package: GoogleMobileAds
+      - package: GoogleUserMessagingPlatform
+    info:
+      path: iosApp/Info.plist
+      properties:
+        GADApplicationIdentifier: $(ADMOB_APP_ID)
+        AdInterstitialID: $(ADMOB_INTERSTITIAL_ID)
+        AdAppOpenID: $(ADMOB_APP_OPEN_ID)
+        SKAdNetworkItems: [{ SKAdNetworkIdentifier: cstr6suwn9.skadnetwork }]
+    settings:
+      base:
+        ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+        ADMOB_INTERSTITIAL_ID: ca-app-pub-3940256099942544/4411468910
+        ADMOB_APP_OPEN_ID: ca-app-pub-3940256099942544/5575463023
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-ObjC"]

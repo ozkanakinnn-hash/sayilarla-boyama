@@ -2,6 +2,7 @@ package akin.tual.ui
 
 import akin.tual.Session
 import akin.tual.model.Region
+import akin.tual.model.Stroke as Painted
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -90,10 +91,10 @@ class Viewport(val page: Size) {
 }
 
 /** Dolan parça: renk dokunulan noktadan yayılır, sonra sayfaya işlenir. */
-private class Spread(val region: Region, val at: Offset, val reach: Float) { var t by mutableFloatStateOf(0f) }
+private class Spread(val region: Region, val color: Int, val at: Offset, val reach: Float) { var t by mutableFloatStateOf(0f) }
 
 @Composable fun PaintCanvas(
-  session: Session, view: Viewport, highlight: Boolean, bigNumbers: Boolean, hint: Region?, description: String,
+  session: Session, view: Viewport, bigNumbers: Boolean, hint: Region?, description: String,
   modifier: Modifier = Modifier, onTap: (Offset, Float) -> Region?, onHold: (Offset) -> Unit,
 ) {
   val level = session.level; val density = LocalDensity.current.density
@@ -113,7 +114,7 @@ private class Spread(val region: Region, val at: Offset, val reach: Float) { var
         val dt = if (last == 0L) 16L else (now - last).coerceAtMost(40); last = now
         spreads.forEach { it.t = min(1f, it.t + dt / 260f) }
         val done = spreads.filter { it.t >= 1f }
-        if (done.isNotEmpty()) { session.painter.paint(done.map { it.region.index }); spreads.removeAll(done) }
+        if (done.isNotEmpty()) { session.painter.paint(done.map { Painted(it.region.index, it.color) }); spreads.removeAll(done) }
       }
     }
   }
@@ -142,7 +143,7 @@ private class Spread(val region: Region, val at: Offset, val reach: Float) { var
             val p = view.toPage(down.position)
             tap(p, 18 * density / view.scale)?.let { r ->
               val b = r.bounds; val at = Offset(p.x.coerceIn(b.left, b.right), p.y.coerceIn(b.top, b.bottom))
-              spreads.add(Spread(r, at, listOf(b.topLeft, b.topRight, b.bottomLeft, b.bottomRight).maxOf { (it - at).getDistance() }))
+              spreads.add(Spread(r, session.colors[r.index], at, listOf(b.topLeft, b.topRight, b.bottomLeft, b.bottomRight).maxOf { (it - at).getDistance() }))
             }
           }
         }
@@ -153,7 +154,7 @@ private class Spread(val region: Region, val at: Offset, val reach: Float) { var
     val page = session.painter.page
     withTransform({ translate(o.x, o.y); scale(s, s, Offset.Zero) }) {
       drawImage(page, filterQuality = if (s < .9f) FilterQuality.Medium else FilterQuality.Low)
-      if (highlight && session.left[session.color] > 0) {
+      if (session.assisted && session.left[session.color] > 0) {
         val step = log2(5.5f * density / s).roundToInt().coerceIn(0, 6)
         val brush = checks.getOrPut(step) { checker(1 shl step, accent.copy(alpha = .30f)) }
         for (r in level.byColor[session.color]) if (!session.filled[r.index] && r.bounds.overlaps(seen)) { drawPath(r.path, accent.copy(alpha = .13f)); drawPath(r.path, brush) }
@@ -165,7 +166,7 @@ private class Spread(val region: Region, val at: Offset, val reach: Float) { var
       }
       for (f in spreads) {
         val e = FastOutSlowInEasing.transform(f.t); val circle = Path().apply { addOval(Rect(f.at, max(1f, f.reach * e * 1.05f))) }
-        clipPath(circle) { drawPath(f.region.path, art) }
+        clipPath(circle) { drawPath(f.region.path, art, colorFilter = session.painter.filter(f.region.color, f.color)) }
       }
     }
     // numaralar: parçaya sığıyorsa görünür, yakınlaştıkça küçük parçalarınki de çıkar

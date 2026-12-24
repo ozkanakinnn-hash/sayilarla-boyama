@@ -5,7 +5,10 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 ## Kararlar
 - Boyama görünümü: "dengeli" doz. Parça paletteki renkle boyanır, üstünde ölçülü ışık-gölge ve fırça izi kalır; altındaki resim olduğu gibi açılmaz (`arac/seg2.py`, `LOOK`).
 - Bölüm ilerledikçe renk (16 → 48) ve parça (89 → 971) sayısı artar (`arac/seri.py`, `HEDEF`).
-- Boyarken reklam çıkmaz. Gelir: resim bitince reklam, isteğe bağlı ödüllü reklamla ipucu, tek seferlik "Reklamsız" satışı.
+- İlk 3 bölüm yardımlı (`ASSISTED_LEVELS`): seçili renk vurgulanır, renk bitince sıradakine geçilir, yanlış renk boyanmaz. 4. bölümden sonra hiçbir yardım ya da yanlış uyarısı yok: oyuncu rengi ve parçayı kendi bulur, yanlış renk boyanır, sonuç yalnız bitişte başarı yüzdesiyle görülür. Renk şeridi, kalan sayısı, ses ve titreşim de yanlışı ele vermemeli.
+- Sesler kısık: `SOUND_VOLUME` telefon sesinin beşte biri.
+- Reklam: 5 bölüm geçişinden sonra her iki geçişte tam ekran + arka plandan dönüşte. Kod hazır, kapalı: `docs/REKLAM.md`. İleride: ödüllü reklamla ipucu, tek seferlik "Reklamsız" satışı.
+- "Bizi puanla, destek ol": yalnız iPhone, 3 bölümden sonra; `APP_STORE_ID` girilince görünür. Açılır pencereyle puan isteme (Apple 5.6.1).
 - Resimler SDXL 1.0 ile üretilir (CreativeML Open RAIL++-M). Gerçek kişi, marka ve başka oyunların görselleri kullanılmaz.
 
 ## Klasörler
@@ -19,16 +22,16 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 - Compose Multiplatform: ekranlar ve mantık `shared/src/commonMain/kotlin/akin/tual`; `app/` Android kabuğu, `iosApp/` Swift kabuğu (XcodeGen; `.xcodeproj` ve `Info.plist` depoya girmez).
 - Paket ve bundle kimliği `akin.ai6` (yayından önce kullanıcıya teyit ettir, sonra değişmez). Sürüm `gradle.properties`.
 - Bölüm dosyaları `arac/paketle.py` ile üretilir: `composeResources/files/bolum/BNN.tual` (parça sınırları, vektör), `BNN.webp` (boyanmış resim), `kNN`/`cNN` küçük resimler, `liste.json`. Elle değiştirme.
-- Kayıt: `user.json` (`UserState`; alan eklerken varsayılan ver, ad değiştirme) + bölüm başına `bolum-NN.txt` (boyama sırası). Parça sırası değişirse eski kayıtlar bozulur: yayından sonra `BNN.tual` yeniden üretilmez.
+- Kayıt: `user.json` (`UserState`; alan eklerken varsayılan ver, ad değiştirme) + bölüm başına `bolum-NN.txt` (boyama sırası; doğru "12", yanlış "12:5"). Parça sırası değişirse eski kayıtlar bozulur: yayından sonra `BNN.tual` yeniden üretilmez.
 - Metinler `Strings.kt` içinde Türkçe + İngilizce. `testTag` adları testlerin ve XCUITest'in ortak adıdır.
-- Bilerek yok: müzik, iCloud düğmesi, reklam, satın alma, "Bize yaz", "Puanla", gizlilik bağlantısı. Kimlik ve adresler gelmeden ölü düğme koyma (Apple 2.1).
+- Bilerek yok: müzik, iCloud düğmesi, satın alma, "Bize yaz", gizlilik bağlantısı. Kimlik ve adresler gelmeden ölü düğme koyma (Apple 2.1).
 - Simge `tasarim/simge/` (buz kraliçesi, yüzü boyalı; `logo.py 77 97` → `logo7.py` → `simge_yaz.py`).
 
 ```bash
 export LC_ALL=C.UTF-8
-./gradlew :app:testDebugUnitTest                      # testler
-SHOTS=/tmp/shots ./gradlew :app:testDebugUnitTest     # testler + ekran görüntüleri
-./gradlew :app:assembleDebug :shared:compileKotlinIosArm64
+./gradlew :app:testCleanDebugUnitTest                      # testler
+SHOTS=/tmp/shots ./gradlew :app:testCleanDebugUnitTest     # testler + ekran görüntüleri
+./gradlew :app:assembleAdsDebug :shared:compileKotlinIosArm64   # ads = Google test reklamlı, clean = reklamsız
 ```
 iPhone derlemesi: Actions → "iOS derleme ve deneme" (elle) ya da `iosApp/DENEME` değiştirip göndermek. Depo gizli olduğundan Mac dakikası kotadan 10 kat düşer; gereksiz çalıştırma.
 

@@ -5,6 +5,8 @@ import akin.tual.LocalStrings
 import akin.tual.Screen
 import akin.tual.Session
 import akin.tual.model.Region
+import akin.tual.model.Stroke as Painted
+import akin.tual.model.assisted
 import akin.tual.platform.Haptic
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -117,7 +119,6 @@ import kotlin.time.ExperimentalTime
       LinkRow(Icons.Eye, t.showFinished, null, "menu_peek") { menu = false; peek = true }
       SwitchRow(Icons.Volume, t.sound, set.sound, "menu_sound") { v -> app.update { it.copy(sound = v) } }
       SwitchRow(Icons.TextSize, t.bigNumbers, set.bigNumbers, "menu_big") { v -> app.update { it.copy(bigNumbers = v) } }
-      SwitchRow(Icons.Skip, t.autoNext, set.autoNext, "menu_auto") { v -> app.update { it.copy(autoNext = v) } }
       LinkRow(Icons.Restart, t.restart, null, "menu_restart") { menu = false; ask = true }
       Spacer(Modifier.size(14.dp))
       BigButton(t.backToPaint, "menu_close", Modifier.fillMaxWidth()) { menu = false }; Spacer(Modifier.size(10.dp))
@@ -137,18 +138,18 @@ import kotlin.time.ExperimentalTime
   Column(modifier.fillMaxWidth()) {
     Box(Modifier.weight(1f).fillMaxWidth().background(p.soft)) {
       PaintCanvas(
-        s, view, set.highlight, set.bigNumbers, hint, "${app.name(s.level.no)}, ${t.regionState(s.order.size, s.total)}",
+        s, view, set.bigNumbers, hint, "${app.name(s.level.no)}, ${t.regionState(s.order.size, s.total)}",
         onTap = { at, reach ->
-          val r = s.level.pick(at, s.color, s.filled, reach)
+          val r = if (s.assisted) s.level.pick(at, s.color, s.filled, reach) else s.level.pickFree(at, s.color, s.filled, reach * .6f)
           when {
-            r == null || s.filled[r.index] || s.done -> null
-            r.color != s.color -> { app.haptic(Haptic.WRONG); say(t.wrongNumber(r.color + 1)); null }
-            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tutorialSeen(); if (app.fill(r)) ending = true; r }
+            r == null || s.done || s.filled[r.index] && (s.assisted || s.colors[r.index] == s.color) -> null
+            s.assisted && r.color != s.color -> { app.haptic(Haptic.WRONG); say(t.wrongNumber(r.color + 1)); null }
+            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tipSeen(s.assisted); if (app.fill(r)) ending = true; r }
           }
         },
-        onHold = { at -> s.level.regionAt(at)?.let { if (!s.filled[it.index]) { s.color = it.color; app.haptic(Haptic.TICK) } } },
+        onHold = { at -> if (s.assisted) s.level.regionAt(at)?.let { if (!s.filled[it.index]) { s.color = it.color; app.haptic(Haptic.TICK) } } },
       )
-      val tip = note ?: t.tutorial.takeIf { !app.user.tutorialDone }
+      val tip = note ?: app.tip(s.assisted)
       androidx.compose.animation.AnimatedVisibility(tip != null, Modifier.align(Alignment.BottomCenter).padding(14.dp), enter = fadeIn(), exit = fadeOut()) {
         var shown by remember { mutableStateOf("") }; if (tip != null) shown = tip
         Text(shown, type.label, Modifier.widthIn(max = 420.dp).shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (p.dark) p.card else p.ink).padding(16.dp, 11.dp).testTag("note"), Color.White, TextAlign.Center)
@@ -162,7 +163,7 @@ import kotlin.time.ExperimentalTime
           hint = r; scope.launch { view.animateTo((24f * 3 / (r.radius * view.fit)).coerceIn(1.6f, 7f), r.bounds.center.let { Offset((it.x + r.label.x) / 2, (it.y + r.label.y) / 2) }) }
         }
       }
-      Text(t.left(s.left[s.color]), type.label, Modifier.weight(1f).testTag("left"), p.muted, TextAlign.Center)
+      Text(t.left(if (s.assisted) s.left[s.color] else s.total - s.order.size), type.label, Modifier.weight(1f).testTag("left"), p.muted, TextAlign.Center)
       Tool(Icons.Fit, t.fit, "fit") { scope.launch { view.animateTo(1f, Offset(s.level.width / 2f, s.level.height / 2f)) } }
     }
   }
@@ -173,15 +174,15 @@ import kotlin.time.ExperimentalTime
     Icon(icon, 21.dp, LocalPalette.current.muted); Text(text, LocalType.current.label, color = LocalPalette.current.muted)
   }
 
-/** Renk şeridi: boyanacak yeri kalanlar numara sırasıyla önde, bitenler sonda onay işaretiyle durur. */
+/** Renk şeridi. Yardımlı bölümde boyanacak yeri kalanlar önde, bitenler sonda onay işaretiyle durur; yardımsız bölümde hepsi sırayla ve hep seçilebilir. */
 @Composable private fun Colors(s: Session) {
   val p = LocalPalette.current; val list = rememberLazyListState(); val t = LocalStrings.current
-  val order by remember(s) { derivedStateOf { s.left.indices.sortedBy { if (s.left[it] > 0) it else it + 1000 } } }
-  LaunchedEffect(s, s.color) { list.animateScrollToItem((order.indexOf(s.color) - 2).coerceAtLeast(0)) }
+  val order by remember(s) { derivedStateOf { s.left.indices.sortedBy { if (!s.assisted || s.left[it] > 0) it else it + 1000 } } }
+  LaunchedEffect(s, if (s.assisted) s.color else 0) { list.animateScrollToItem((order.indexOf(s.color) - 2).coerceAtLeast(0)) }
   LazyRow(state = list, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().testTag("colors")) {
     items(order, { it }) { i ->
-      val c = s.level.palette[i]; val left = s.left[i]; val total = s.level.byColor[i].size; val on = i == s.color && left > 0
-      val ring by animateFloatAsState(if (on) (total - left) / total.toFloat() else 0f)
+      val c = s.level.palette[i]; val total = s.level.byColor[i].size; val left = if (s.assisted) s.left[i] else total; val on = i == s.color && left > 0
+      val ring by animateFloatAsState(if (!on) 0f else if (s.assisted) (total - left) / total.toFloat() else 1f)
       Box(
         Modifier.animateItem().size(64.dp).drawBehind {
           if (on) {
@@ -189,7 +190,7 @@ import kotlin.time.ExperimentalTime
             drawArc(p.line, 0f, 360f, false, o, z, style = Stroke(w)); drawArc(p.accent, -90f, 360 * ring.coerceAtLeast(.02f), false, o, z, style = Stroke(w, cap = StrokeCap.Round))
           }
         }.padding(if (on) 7.5.dp else 5.dp).clip(CircleShape).background(if (left > 0) c else p.soft).border(1.dp, p.ink.copy(alpha = .14f), CircleShape)
-          .clickable(enabled = left > 0, role = Role.RadioButton) { s.color = i }.testTag("color_$i").semantics { contentDescription = "${i + 1}, ${t.left(left)}"; selected = on },
+          .clickable(enabled = left > 0, role = Role.RadioButton) { s.color = i }.testTag("color_$i").semantics { contentDescription = if (s.assisted) "${i + 1}, ${t.left(left)}" else "${i + 1}"; selected = on },
         Alignment.Center,
       ) {
         if (left > 0) Text("${i + 1}", LocalType.current.h2, color = if (c.luminance() > .3f) Color(0xFF1B1A22) else Color.White) else Icon(Icons.Check, 25.dp, p.muted)
@@ -205,12 +206,12 @@ import kotlin.time.ExperimentalTime
   var film by remember(s) { mutableStateOf<Painter?>(null) }
   LaunchedEffect(s, run) {
     if (run == 0) return@LaunchedEffect
-    val painter = Painter(s.level, s.art, .6f); val order = s.order.toList().ifEmpty { s.level.regions.map { it.index } }; var at = 0; film = painter; delay(500)
+    val painter = Painter(s.level, s.art, .6f); val order = s.order.toList().ifEmpty { s.level.regions.map { Painted(it.index, it.color) } }; var at = 0; film = painter; delay(500)
     Animatable(0f).animateTo(1f, tween(7000, easing = LinearEasing)) { val to = (order.size * value).toInt(); if (to > at) { painter.paint(order.subList(at, to)); at = to } }
     delay(700); film = null; onEnd()
   }
   Canvas(modifier) {
-    val f = film; f?.version; val img = f?.page ?: s.art
+    val f = film; f?.version; s.painter.version; val img = f?.page ?: s.picture
     drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
   }
 }
@@ -227,17 +228,29 @@ import kotlin.time.ExperimentalTime
         if (s != null) Picture(s, run, { playing = false }, m) else Thumb(app, no, m, blank = false)
       }
       Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 18.dp, bottom = 12.dp)) {
-        Text(if (finish != null) t.finished(app.name(no)) else app.name(no), type.h1, Modifier.testTag("result_title"))
-        Text(t.finishedText(app.info(no).parca, app.info(no).renk) + if (finish?.earned == true) " ${t.hintsEarned}." else "", type.body, Modifier.padding(top = 4.dp, bottom = 16.dp), p.muted)
+        val wrong = app.progress(no).wrong; val total = app.info(no).parca
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(if (finish != null) t.finished(app.name(no)) else app.name(no), type.h1, Modifier.weight(1f).padding(end = 12.dp).testTag("result_title"))
+          Column(horizontalAlignment = Alignment.End) { Text(t.percent(app.accuracy(no)), type.h1, Modifier.testTag("score"), p.accent); Text(t.success, type.small, color = p.muted) }
+        }
+        Text((if (assisted(no)) t.finishedText(total, app.info(no).renk) else if (wrong == 0) t.allRight else t.rightWrong(total - wrong, wrong)) + if (finish?.earned == true) " ${t.hintsEarned}." else "", type.body, Modifier.padding(top = 4.dp, bottom = 14.dp), p.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           BigButton(t.replay, "replay", Modifier.weight(1f), Icons.Play, true) { if (s != null && !playing) { playing = true; run++ } }
-          BigButton(t.share, "share", Modifier.weight(1f), Icons.Share, true) { if (s != null) app.platform.shareImage(card(s, app.name(no), type, measurer), t.shareText(app.name(no))) }
+          BigButton(t.share, "share", Modifier.weight(1f), Icons.Share, true) { if (s != null) app.share(card(s, app.name(no), type, measurer), t.shareText(app.name(no))) }
         }
         Spacer(Modifier.size(10.dp))
+        if (wrong > 0) { BigButton(t.fixWrong, "fix", Modifier.fillMaxWidth(), Icons.Brush, true) { app.fixMistakes() }; Spacer(Modifier.size(10.dp)) }
         if (finish != null) {
           val next = (1..app.infos.size).map { (no - 1 + it) % app.infos.size + 1 }.firstOrNull { !app.isDone(it) }
-          BigButton(if (next != null) t.next(next, app.name(next)) else t.allDone, "next", Modifier.fillMaxWidth()) { if (next != null) app.open(next) else app.back() }
-          if (next != null) Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).clickable(role = Role.Button) { app.back() }.testTag("to_levels"), Alignment.Center) { Text(t.toLevels, type.label, color = p.accent) }
+          BigButton(if (next != null) t.next(next, app.name(next)) else t.allDone, "next", Modifier.fillMaxWidth()) { app.leaveFinish(next) }
+          @Composable fun link(text: String, tag: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, m: Modifier, onClick: () -> Unit) =
+            Row(m.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).clickable(role = Role.Button, onClick = onClick).testTag(tag).padding(horizontal = 6.dp), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+              if (icon != null) Icon(icon, 19.dp, p.accent); Text(text, type.label, color = p.accent, align = TextAlign.Center)
+            }
+          Row(Modifier.fillMaxWidth()) {
+            if (app.showRate) link(t.rate, "rate", Icons.Star, Modifier.weight(1.35f)) { app.rate() }
+            if (next != null) link(t.toLevels, "to_levels", null, Modifier.weight(1f)) { app.back() }
+          }
         } else BigButton(t.again, "again", Modifier.fillMaxWidth()) { ask = true }
       }
     }
@@ -249,7 +262,7 @@ import kotlin.time.ExperimentalTime
 private fun card(s: Session, name: String, type: Type, measurer: TextMeasurer): ImageBitmap {
   val m = 56f; val foot = 150f; val w = s.level.width + 2 * m; val h = s.level.height + m + foot
   val out = ImageBitmap(w.toInt(), h.toInt()); val c = androidx.compose.ui.graphics.Canvas(out); val paint = androidx.compose.ui.graphics.Paint()
-  c.drawRect(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), paint.apply { color = Color.White }); c.drawImage(s.art, Offset(m, m), androidx.compose.ui.graphics.Paint())
+  c.drawRect(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), paint.apply { color = Color.White }); c.drawImage(s.picture, Offset(m, m), androidx.compose.ui.graphics.Paint())
   val density = androidx.compose.ui.unit.Density(1f, 1f); val size = androidx.compose.ui.unit.TextUnit(58f, androidx.compose.ui.unit.TextUnitType.Sp)
   fun text(v: String, color: Color, right: Boolean) {
     val r = measurer.measure(v, type.h1.copy(fontSize = size, lineHeight = size, color = color), density = density)

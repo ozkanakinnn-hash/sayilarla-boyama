@@ -55,7 +55,11 @@ class AndroidPlatform(private val context: Context, override val appVersion: Str
   override fun loadSound(sound: Sound, wav: ByteArray) {
     val f = File(context.cacheDir, "${sound.file}.wav"); f.writeBytes(wav); sounds[sound] = pool.load(f.path, 1)
   }
-  override fun play(sound: Sound) { sounds[sound]?.let { pool.play(it, .8f, .8f, 1, 0, 1f) } }
+  override fun play(sound: Sound) { sounds[sound]?.let { pool.play(it, SOUND_VOLUME, SOUND_VOLUME, 1, 0, 1f) } }
+
+  // Android sürümü yayına hazırlanırken Play sayfası bağlanacak
+  override val canRate = false
+  override fun openRating() {}
 
   override fun shareImage(image: ImageBitmap, text: String) {
     runCatching {

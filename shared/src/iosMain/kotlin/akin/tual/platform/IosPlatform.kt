@@ -23,6 +23,7 @@ import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSLocale
 import platform.Foundation.NSString
 import platform.Foundation.NSTimeZone
+import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.localTimeZone
@@ -74,7 +75,7 @@ object IosPlatform : Platform {
   private val players = HashMap<Sound, List<AVAudioPlayer>>(); private val turn = HashMap<Sound, Int>()
   override fun loadSound(sound: Sound, wav: ByteArray) {
     AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryAmbient, null) // sessiz anahtarına ve çalan müziğe uyar
-    val data = wav.data(); players[sound] = List(3) { AVAudioPlayer(data = data, error = null).apply { volume = .8f; prepareToPlay() } }
+    val data = wav.data(); players[sound] = List(3) { AVAudioPlayer(data = data, error = null).apply { volume = SOUND_VOLUME; prepareToPlay() } }
   }
   override fun play(sound: Sound) {
     val list = players[sound] ?: return; val i = turn[sound] ?: 0; turn[sound] = (i + 1) % list.size
@@ -87,6 +88,14 @@ object IosPlatform : Platform {
     var top = window?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController
     return top
+  }
+
+  /** App Store numarası `iosApp/project.yml` içindeki APP_STORE_ID; boşken düğme hiç görünmez. */
+  private val storeId = (NSBundle.mainBundle.objectForInfoDictionaryKey("AppStoreID") as? String).orEmpty().trim()
+  override val canRate = storeId.isNotEmpty()
+  override fun openRating() {
+    val url = NSURL.URLWithString("https://apps.apple.com/app/id$storeId?action=write-review") ?: return
+    UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null)
   }
 
   override fun shareImage(image: ImageBitmap, text: String) {

@@ -9,17 +9,15 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable data class Settings(
   val bigNumbers: Boolean = false,
-  val highlight: Boolean = true,
   val vibration: Boolean = true,
   val sound: Boolean = true,
-  val autoNext: Boolean = true,
   val theme: ThemeMode = ThemeMode.SYSTEM,
   /** null: telefonun dili */
   val lang: String? = null,
 )
 
-/** Bir bölümün özeti; hangi parçaların boyandığı ayrı dosyadadır (`bolum-NN.txt`). */
-@Serializable data class Progress(val count: Int = 0, val doneAt: Long = 0, val finishes: Int = 0)
+/** Bir bölümün özeti; hangi parçanın hangi renge boyandığı ayrı dosyadadır (`bolum-NN.txt`). [wrong]: biten resimdeki yanlış parça sayısı. */
+@Serializable data class Progress(val count: Int = 0, val doneAt: Long = 0, val finishes: Int = 0, val wrong: Int = 0)
 
 /** `user.json`. Alan eklerken varsayılan değer ver, adını değiştirme: kullanıcının ilerlemesi buradadır. */
 @Serializable data class UserState(
@@ -32,14 +30,39 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
   /** Bitirilen "günün resmi" günleri */
   val daily: Set<Int> = emptySet(),
   val tutorialDone: Boolean = false,
+  /** Yardımsız bölümlerin açıklaması görüldü */
+  val freeTipDone: Boolean = false,
+  /** Bitiş ekranından yapılan bölüm geçişi sayısı ve son tam ekran reklamın çıktığı geçiş */
+  val passed: Int = 0,
+  val lastAd: Int = 0,
+  /** "Reklamsız" satın alınınca true olacak (satın alma henüz yok) */
+  val adFree: Boolean = false,
+  /** Puanlama düğmesine basıldı: bitiş ekranında yeniden gösterilmez, Ayarlar'da kalır */
+  val rated: Boolean = false,
 )
 
 val AppJson = Json { ignoreUnknownKeys = true; encodeDefaults = false; coerceInputValues = true }
 
-/** Boyama sırasını saklar; sıra korunduğu için boyama yeniden izlenebilir. Bozuk ya da yinelenen kayıtlar atılır. */
-fun encodeOrder(order: List<Int>) = order.joinToString(",")
-fun decodeOrder(text: String?, size: Int): List<Int> =
-  text.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 0 until size }.distinct()
+/** Tek boyama: [region] parçası [color] numaralı renge boyandı. */
+data class Stroke(val region: Int, val color: Int)
+
+/**
+ * Boyama sırası; sıra korunduğu için boyama yeniden izlenebilir. Doğru boyanan parça "12", yanlış boyanan "12:5" diye yazılır.
+ * [truth]: parçaların gerçek numarası. Bozuk ya da yinelenen kayıtlar atılır.
+ */
+fun encodeOrder(order: List<Stroke>, truth: List<Int>) = order.joinToString(",") { if (it.color == truth[it.region]) "${it.region}" else "${it.region}:${it.color}" }
+fun decodeOrder(text: String?, truth: List<Int>, colors: Int): List<Stroke> = text.orEmpty().split(',').mapNotNull { t ->
+  val p = t.trim().split(':'); val r = p[0].toIntOrNull()?.takeIf { it in truth.indices } ?: return@mapNotNull null
+  val c = if (p.size == 1) truth[r] else p[1].toIntOrNull()?.takeIf { it in 0 until colors } ?: return@mapNotNull null
+  Stroke(r, c)
+}.distinctBy { it.region }
+
+/** İlk bölümlerde seçili renk vurgulanır, renk bitince sıradakine geçilir ve yanlış renk boyanmaz. Sonrasında oyuncu kendi bulur. */
+const val ASSISTED_LEVELS = 3
+fun assisted(no: Int) = no <= ASSISTED_LEVELS
+
+/** Doğru boyanan parça yüzdesi; tek yanlış bile varsa 100 olmaz. */
+fun accuracy(total: Int, wrong: Int) = if (wrong == 0) 100 else ((total - wrong) * 100 / total).coerceAtMost(99)
 
 /** Günün resmi: 50 bölümü karışık sırayla dolaşır, 50 gün boyunca tekrar etmez. */
 fun dailyLevel(day: Int, count: Int): Int = (day.mod(count) * 17 + 6) % count + 1

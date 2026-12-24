@@ -22,7 +22,18 @@ class FakePlatform(override var languageCode: String = "tr", var day: Int = 20_8
   override fun haptic(kind: Haptic) { haptics += kind }
   override fun loadSound(sound: Sound, wav: ByteArray) {}
   override fun play(sound: Sound) { sounds += sound }
+  override var canRate = true; var ratings = 0
+  override fun openRating() { ratings++ }
   override fun shareImage(image: ImageBitmap, text: String) { shared = image }
+}
+
+class FakeAds : akin.tual.ads.AdProvider {
+  override val enabled = true
+  var ready = true; val shown = mutableListOf<String>(); var started = 0
+  override fun start() { started++ }
+  override fun showInterstitial() = ready.also { if (it) shown += "bölüm" }
+  override fun showAppOpen() = ready.also { if (it) shown += "dönüş" }
+  override val privacyOptions: (() -> Unit)? = null
 }
 
 val levelDir = File("../shared/src/commonMain/composeResources/files/bolum")

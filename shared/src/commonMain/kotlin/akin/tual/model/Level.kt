@@ -61,6 +61,28 @@ class Level(val no: Int, val width: Int, val height: Int, val palette: List<Colo
     return best ?: hit
   }
 
+  /**
+   * Yardımsız bölümde boyanacak parça: parmağın altındaki. Parmaktan küçük, boş bir parça [reach] kadar yakındaysa o sayılır
+   * (önce seçili numaradaki). Boyanmış parça da döner: üstüne başka renk sürülebilir.
+   */
+  fun pickFree(p: Offset, color: Int, filled: BooleanArray, reach: Float): Region? {
+    val hit = regionAt(p)
+    if (hit != null && !filled[hit.index] && hit.color == color) return hit
+    var best: Region? = null; var bestD = Float.MAX_VALUE
+    for (r in regions) {
+      if (filled[r.index] || r.radius > reach || !r.bounds.inflate(reach).contains(p)) continue
+      if (r.color != color && hit != null && !filled[hit.index]) continue
+      for (l in r.loops) for (i in l.indices step 2) {
+        val dx = l[i] - p.x; val dy = l[i + 1] - p.y; val d = dx * dx + dy * dy + if (r.color == color) 0f else reach * reach
+        if (d < bestD && dx * dx + dy * dy < reach * reach) { bestD = d; best = r }
+      }
+    }
+    return best ?: hit
+  }
+
+  /** Parçaların numaraları, parça sırasıyla */
+  val truth: List<Int> = regions.map { it.color }
+
   companion object {
     /** `arac/paketle.py` çıktısını okur; koordinatlar çeyrek pikseldir. */
     fun parse(no: Int, data: ByteArray): Level {

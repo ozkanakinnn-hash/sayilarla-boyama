@@ -16,12 +16,16 @@ interface Strings {
   fun hints(n: Int): String
   fun left(n: Int): String
   val fit: String; val back: String; val menu: String; val close: String
-  val menuTitle: String; val showFinished: String; val bigNumbers: String; val autoNext: String; val sound: String
+  val menuTitle: String; val showFinished: String; val bigNumbers: String; val sound: String
   val restart: String; val restartAsk: String; val restartText: String; val cancel: String; val backToPaint: String; val toLevels: String
   fun wrongNumber(n: Int): String
-  val noHints: String; val tutorial: String; val gotIt: String
+  val noHints: String; val tutorial: String; val freeTip: String
   fun finished(name: String): String
   fun finishedText(parts: Int, colors: Int): String
+  /** Başarı yüzdesinin altındaki küçük etiket */
+  val success: String
+  fun rightWrong(right: Int, wrong: Int): String
+  val allRight: String; val fixWrong: String; val rate: String; val adChoices: String
   val hintsEarned: String; val replay: String; val share: String
   fun next(n: Int, name: String): String
   val allDone: String
@@ -34,7 +38,7 @@ interface Strings {
   fun painted(n: Int): String
   val again: String; val againAsk: String; val againText: String
   val settingsTitle: String; val paintGroup: String; val lookGroup: String; val aboutGroup: String
-  val highlight: String; val vibration: String; val theme: String; val themes: List<String>; val language: String; val systemLang: String
+  val vibration: String; val theme: String; val themes: List<String>; val language: String; val systemLang: String
   val version: String; val images: String; val imagesText: String; val licenses: String; val licensesText: String
   val loadError: String; val retry: String
   fun regionState(filled: Int, total: Int): String
@@ -54,15 +58,18 @@ object Tr : Strings {
   override fun meta(colors: Int, parts: Int) = "$colors renk, $parts parça"
   override fun percent(p: Int) = "%$p"
   override fun hints(n: Int) = "İpucu: $n"
-  override fun left(n: Int) = "$n parça kaldı"
+  override fun left(n: Int) = "Kalan: $n"
   override val fit = "Sığdır"; override val back = "Geri"; override val menu = "Menü"; override val close = "Kapat"
   override val menuTitle = "Oyun menüsü"; override val showFinished = "Bitmiş halini göster"; override val bigNumbers = "Büyük numaralar"
-  override val autoNext = "Sıradaki renge kendin geç"; override val sound = "Boyama sesi"
+  override val sound = "Boyama sesi"
   override val restart = "Baştan başla"; override val restartAsk = "Baştan başlansın mı?"; override val restartText = "Bu resimde boyadığın bütün parçalar silinir."
   override val cancel = "Vazgeç"; override val backToPaint = "Boyamaya dön"; override val toLevels = "Bölümlere çık"
   override fun wrongNumber(n: Int) = "Bu parçanın numarası $n"
   override val noHints = "İpucun bitti. Bitirdiğin her resim 3 ipucu kazandırır."
-  override val tutorial = "Alttan bir renk seç, aynı numaralı parçalara dokun. İki parmağınla yakınlaştır."; override val gotIt = "Anladım"
+  override val tutorial = "Alttan bir renk seç, aynı numaralı parçalara dokun. İki parmağınla yakınlaştır."
+  override val freeTip = "Artık yardım yok: rengi seç, aynı numaralı parçayı kendin bul. Yanlışların bitince belli olur."
+  override val success = "başarı"; override fun rightWrong(right: Int, wrong: Int) = "$right parça doğru, $wrong parça yanlış."
+  override val allRight = "Bütün parçalar doğru."; override val fixWrong = "Yanlışları düzelt"; override val rate = "Bizi puanla, destek ol"; override val adChoices = "Reklam tercihleri"
   override fun finished(name: String) = "$name bitti"
   override fun finishedText(parts: Int, colors: Int) = "$parts parçayı $colors renkle boyadın."
   override val hintsEarned = "3 ipucu kazandın"; override val replay = "Baştan izle"; override val share = "Paylaş"
@@ -80,7 +87,7 @@ object Tr : Strings {
   override fun painted(n: Int) = "$n resim boyadın"
   override val again = "Yeniden boya"; override val againAsk = "Yeniden boyansın mı?"; override val againText = "Resim boş haline döner. Bitirdiğin bölüm sayısı değişmez."
   override val settingsTitle = "Ayarlar"; override val paintGroup = "Boyama"; override val lookGroup = "Ses ve görünüm"; override val aboutGroup = "Uygulama"
-  override val highlight = "Seçili rengi vurgula"; override val vibration = "Titreşim"; override val theme = "Görünüm"; override val themes = listOf("Sistem", "Açık", "Koyu")
+  override val vibration = "Titreşim"; override val theme = "Görünüm"; override val themes = listOf("Sistem", "Açık", "Koyu")
   override val language = "Dil"; override val systemLang = "Sistem"
   override val version = "Sürüm"; override val images = "Resimler hakkında"; override val imagesText = "Oyundaki resimler Tual için yapay zekâ ile üretildi, tek tek seçildi ve boyama sayfasına dönüştürüldü."
   override val licenses = "Lisanslar"; override val licensesText = "Yazı tipleri: Gabarito ve Figtree (SIL Open Font License 1.1).\nSimgeler: Lucide (ISC lisansı).\nResim üretimi: Stable Diffusion XL 1.0 (CreativeML Open RAIL++-M)."
@@ -102,15 +109,18 @@ object En : Strings {
   override fun meta(colors: Int, parts: Int) = "$colors colors, $parts parts"
   override fun percent(p: Int) = "$p%"
   override fun hints(n: Int) = "Hints: $n"
-  override fun left(n: Int) = if (n == 1) "1 part left" else "$n parts left"
+  override fun left(n: Int) = "Left: $n"
   override val fit = "Fit"; override val back = "Back"; override val menu = "Menu"; override val close = "Close"
   override val menuTitle = "Game menu"; override val showFinished = "Show finished picture"; override val bigNumbers = "Large numbers"
-  override val autoNext = "Move to the next color"; override val sound = "Painting sound"
+  override val sound = "Painting sound"
   override val restart = "Start over"; override val restartAsk = "Start over?"; override val restartText = "Every part you painted in this picture will be cleared."
   override val cancel = "Cancel"; override val backToPaint = "Back to painting"; override val toLevels = "Exit to levels"
   override fun wrongNumber(n: Int) = "This part is number $n"
   override val noHints = "You are out of hints. Every picture you finish earns 3 hints."
-  override val tutorial = "Pick a color below, then tap the parts with the same number. Pinch to zoom in."; override val gotIt = "Got it"
+  override val tutorial = "Pick a color below, then tap the parts with the same number. Pinch to zoom in."
+  override val freeTip = "No more help now: pick a color and find the matching number yourself. Mistakes show at the end."
+  override val success = "accuracy"; override fun rightWrong(right: Int, wrong: Int) = "$right parts right, $wrong wrong."
+  override val allRight = "Every part is right."; override val fixWrong = "Fix mistakes"; override val rate = "Rate and support us"; override val adChoices = "Ad choices"
   override fun finished(name: String) = "$name finished"
   override fun finishedText(parts: Int, colors: Int) = "You painted $parts parts with $colors colors."
   override val hintsEarned = "You earned 3 hints"; override val replay = "Replay"; override val share = "Share"
@@ -128,7 +138,7 @@ object En : Strings {
   override fun painted(n: Int) = if (n == 1) "1 picture painted" else "$n pictures painted"
   override val again = "Paint again"; override val againAsk = "Paint this again?"; override val againText = "The picture goes back to blank. Your completed level count stays the same."
   override val settingsTitle = "Settings"; override val paintGroup = "Painting"; override val lookGroup = "Sound and appearance"; override val aboutGroup = "App"
-  override val highlight = "Highlight selected color"; override val vibration = "Vibration"; override val theme = "Appearance"; override val themes = listOf("System", "Light", "Dark")
+  override val vibration = "Vibration"; override val theme = "Appearance"; override val themes = listOf("System", "Light", "Dark")
   override val language = "Language"; override val systemLang = "System"
   override val version = "Version"; override val images = "About the pictures"; override val imagesText = "The pictures were generated with AI for Tual, then picked one by one and turned into coloring pages."
   override val licenses = "Licenses"; override val licensesText = "Fonts: Gabarito and Figtree (SIL Open Font License 1.1).\nIcons: Lucide (ISC License).\nImage generation: Stable Diffusion XL 1.0 (CreativeML Open RAIL++-M)."

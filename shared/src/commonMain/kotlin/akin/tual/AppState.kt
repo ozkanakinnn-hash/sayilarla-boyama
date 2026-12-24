@@ -1,12 +1,18 @@
 package akin.tual
 
+import akin.tual.ads.AdPlan
+import akin.tual.ads.AdProvider
+import akin.tual.ads.NoAds
 import akin.tual.model.AppJson
 import akin.tual.model.Level
 import akin.tual.model.LevelInfo
 import akin.tual.model.Progress
 import akin.tual.model.Region
 import akin.tual.model.Settings
+import akin.tual.model.Stroke
 import akin.tual.model.UserState
+import akin.tual.model.accuracy
+import akin.tual.model.assisted
 import akin.tual.model.dailyLevel
 import akin.tual.model.decodeOrder
 import akin.tual.model.encodeOrder
@@ -31,6 +37,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 enum class Tab { LEVELS, DAILY, GALLERY, SETTINGS }
 
@@ -43,32 +51,49 @@ sealed interface Screen {
 
 const val HINTS_PER_PICTURE = 3
 
+@OptIn(ExperimentalTime::class) fun nowMs() = Clock.System.now().toEpochMilliseconds()
 private fun two(n: Int) = n.toString().padStart(2, '0')
 
+/** Puanlama düğmesi bu kadar farklı bölüm bitince çıkar */
+const val RATE_AFTER = 3
+
 /** Açık bölüm: parçalar, boyanan sıra ve sayfanın görüntüsü. */
-class Session(val level: Level, val art: ImageBitmap, order: List<Int>) {
-  val order = mutableStateListOf<Int>().also { it.addAll(order) }
-  val filled = BooleanArray(level.regions.size).also { f -> order.forEach { f[it] = true } }
+class Session(val level: Level, val art: ImageBitmap, order: List<Stroke>) {
+  val order = mutableStateListOf<Stroke>().also { it.addAll(order) }
+  val filled = BooleanArray(level.regions.size).also { f -> order.forEach { f[it.region] = true } }
+  /** Parçanın boyandığı renk; boşsa -1 */
+  val colors = IntArray(level.regions.size) { -1 }.also { c -> order.forEach { c[it.region] = it.color } }
   val painter = Painter(level, art).also { if (order.isNotEmpty()) it.paint(order) }
+  /** Her numaradan kalan boş parça sayısı */
   val left = mutableStateListOf<Int>().also { l -> level.byColor.forEach { c -> l.add(c.count { r -> !filled[r.index] }) } }
-  var color by mutableStateOf(left.indexOfFirst { it > 0 }.coerceAtLeast(0))
+  val assisted = assisted(level.no)
+  var color by mutableStateOf(if (assisted) left.indexOfFirst { it > 0 }.coerceAtLeast(0) else order.lastOrNull()?.color ?: 0)
   val total get() = level.regions.size
   val done get() = order.size == total
+  /** Oyuncunun boyadığı haliyle bitmiş resim */
+  val picture: ImageBitmap get() = if (wrong == 0) art else painter.page
+  val wrong get() = order.count { it.color != level.truth[it.region] }
 
-  fun fill(r: Region) { filled[r.index] = true; order.add(r.index); left[r.color] = left[r.color] - 1 }
+  fun fill(r: Region) {
+    if (filled[r.index]) order.removeAll { it.region == r.index } else left[r.color] = left[r.color] - 1
+    filled[r.index] = true; colors[r.index] = color; order.add(Stroke(r.index, color))
+  }
 
   /** Bulunulan renkten sonra gelen, boyanacak yeri kalmış ilk renk */
   fun nextColor(): Int = (1..left.size).map { (color + it) % left.size }.firstOrNull { left[it] > 0 } ?: color
 
-  fun clear() {
-    order.clear(); filled.fill(false); painter.reset(emptyList())
-    level.byColor.forEachIndexed { i, c -> left[i] = c.size }
-    color = 0
+  /** Sayfayı yalnız [keep] boyanmış olacak biçimde yeniden kurar. */
+  fun reset(keep: List<Stroke> = emptyList()) {
+    order.clear(); order.addAll(keep); filled.fill(false); colors.fill(-1)
+    keep.forEach { filled[it.region] = true; colors[it.region] = it.color }
+    painter.reset(keep)
+    level.byColor.forEachIndexed { i, c -> left[i] = c.count { !filled[it.index] } }
+    color = left.indexOfFirst { it > 0 }.coerceAtLeast(0)
   }
 }
 
 @OptIn(ExperimentalResourceApi::class)
-class AppState(val platform: Platform, private val scope: CoroutineScope, private val work: CoroutineDispatcher = Dispatchers.Default) {
+class AppState(val platform: Platform, private val scope: CoroutineScope, private val work: CoroutineDispatcher = Dispatchers.Default, val ads: AdProvider = NoAds) {
   var user by mutableStateOf(UserState()); private set
   var infos by mutableStateOf<List<LevelInfo>>(emptyList()); private set
   var tab by mutableStateOf(Tab.LEVELS)
@@ -87,6 +112,7 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   fun progress(no: Int) = user.levels[no] ?: Progress()
   fun isDone(no: Int) = progress(no).doneAt > 0
   fun percent(no: Int): Int { val n = info(no).parca; val c = progress(no).count; return if (c >= n) 100 else (c * 100 / n).coerceAtLeast(if (c > 0) 1 else 0) }
+  fun accuracy(no: Int) = accuracy(info(no).parca, progress(no).wrong)
   val doneLevels get() = user.levels.filter { it.value.doneAt > 0 }.entries.sortedByDescending { it.value.doneAt }.map { it.key }
   /** Ana ekranın büyük kartı: son açılan bitmemiş bölüm, yoksa sıradaki */
   val current: Int get() = user.last.takeIf { !isDone(it) } ?: infos.firstOrNull { !isDone(it.no) }?.no ?: user.last
@@ -102,7 +128,9 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
 
   private fun save(u: UserState) { user = u; platform.files.write(USER, AppJson.encodeToString(UserState.serializer(), u)) }
   fun update(change: (Settings) -> Settings) = save(user.copy(settings = change(settings)))
-  fun tutorialSeen() { if (!user.tutorialDone) save(user.copy(tutorialDone = true)) }
+  /** Bölümün ilk açıklaması; görüldüyse null */
+  fun tip(assisted: Boolean) = if (assisted) strings.tutorial.takeIf { !user.tutorialDone } else strings.freeTip.takeIf { !user.freeTipDone }
+  fun tipSeen(assisted: Boolean) { if (tip(assisted) != null) save(if (assisted) user.copy(tutorialDone = true) else user.copy(freeTipDone = true)) }
 
   fun haptic(kind: Haptic) { if (settings.vibration) platform.haptic(kind) }
   private fun play(s: Sound) { if (settings.sound) platform.play(s) }
@@ -113,19 +141,23 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
     val bytes = Res.readBytes("$DIR/$kind${two(no)}.webp"); withContext(work) { bytes.decodeToImageBitmap() }
   }
   fun cachedThumb(kind: Char, no: Int) = thumbs["$kind$no"]
+  /** Yanlışı olan bitmiş resmin küçüğü: oyuncunun boyadığı haliyle */
+  suspend fun ownThumb(no: Int): ImageBitmap = thumbs.getOrPut(ownKey(no)) { val (level, art) = read(no); val o = orderOf(level); withContext(work) { Painter(level, art, .3f).also { it.paint(o) }.page } }
+  fun cachedOwnThumb(no: Int) = thumbs[ownKey(no)]
+  private fun ownKey(no: Int) = "o$no-${progress(no).doneAt}"
 
   private suspend fun read(no: Int): Pair<Level, ImageBitmap> {
     val data = Res.readBytes("$DIR/B${two(no)}.tual"); val img = Res.readBytes("$DIR/B${two(no)}.webp")
     return withContext(work) { Level.parse(no, data) to img.decodeToImageBitmap() }
   }
-  private fun orderOf(level: Level) = decodeOrder(platform.files.read(orderFile(level.no)), level.regions.size)
+  private fun orderOf(level: Level) = decodeOrder(platform.files.read(orderFile(level.no)), level.truth, level.palette.size)
 
   suspend fun preview(no: Int) {
     val count = progress(no).count
     if (count == 0 || previews[no]?.first == count) return
     runCatching {
       val (level, art) = read(no); val order = orderOf(level)
-      previews[no] = count to if (isDone(no)) art else withContext(work) { Painter(level, art, .6f).also { it.paint(order) }.page }
+      previews[no] = count to if (isDone(no) && progress(no).wrong == 0) art else withContext(work) { Painter(level, art, .6f).also { it.paint(order) }.page }
     }
   }
 
@@ -147,26 +179,26 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   }
   fun retry() { screen?.let(::show) }
 
-  fun back() {
+  /** Geri: bitiş ekranından çıkmak da bölüm geçişi sayılır. */
+  fun back() = if (screen is Screen.Finish) leaveFinish(null) else close()
+
+  private fun close() {
     val s = session; flush()
     if (s != null && screen is Screen.Paint && s.order.isNotEmpty()) previews.remove(s.level.no)
     screen = null; session = null; opening?.cancel()
   }
 
   // --- boyama ---
-  /** Parçayı boyar. Resim bittiyse true döner. */
+  /** Parçayı seçili renge boyar; yardımsız bölümde yanlış renk de olur, boyanmış parçanın rengi de değişir. Resim bittiyse true döner. */
   fun fill(r: Region): Boolean {
     val s = session ?: return false
-    if (s.filled[r.index]) return false
+    if (s.filled[r.index] && (s.assisted || s.colors[r.index] == s.color)) return false
     s.fill(r)
     haptic(Haptic.TICK); play(Sound.FILL)
     val no = s.level.no; val today = platform.today()
     user = user.copy(levels = user.levels + (no to progress(no).copy(count = s.order.size)), days = user.days + today)
     if (s.done) return true
-    if (s.left[r.color] == 0) {
-      haptic(Haptic.SUCCESS); play(Sound.COLOR)
-      if (settings.autoNext) s.color = s.nextColor()
-    }
+    if (s.assisted && s.left[r.color] == 0) { haptic(Haptic.SUCCESS); play(Sound.COLOR); s.color = s.nextColor() }
     saving?.cancel(); saving = scope.launch { delay(400); flush() }
     return false
   }
@@ -175,14 +207,14 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   fun flush() {
     saving?.cancel(); saving = null
     val s = session ?: return
-    if (s.order.size == progress(s.level.no).count) platform.files.write(orderFile(s.level.no), encodeOrder(s.order))
+    if (s.order.size == progress(s.level.no).count) platform.files.write(orderFile(s.level.no), encodeOrder(s.order, s.level.truth))
     platform.files.write(USER, AppJson.encodeToString(UserState.serializer(), user))
   }
 
   fun finish(now: Long) {
     val s = session ?: return; val no = s.level.no; val p = progress(no); val first = p.finishes == 0; val today = platform.today()
     user = user.copy(
-      levels = user.levels + (no to p.copy(count = s.total, doneAt = now, finishes = p.finishes + 1)),
+      levels = user.levels + (no to p.copy(count = s.total, doneAt = now, finishes = p.finishes + 1, wrong = s.wrong)),
       hints = user.hints + if (first) HINTS_PER_PICTURE else 0,
       daily = if (daily(today) == no) user.daily + today else user.daily,
     )
@@ -191,19 +223,50 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
     screen = Screen.Finish(no, first)
   }
 
+  /** Bitiş ekranından sıradaki bölüme ya da listeye geçer; sırası geldiyse geçişin üstüne tam ekran reklam açılır. */
+  fun leaveFinish(next: Int?) {
+    if (screen !is Screen.Finish) return
+    val n = user.passed + 1
+    save(user.copy(passed = n))
+    if (next != null) open(next) else close()
+    if (!user.adFree && AdPlan.interstitialDue(n, user.lastAd) && ads.showInterstitial()) { lastAdAt = nowMs(); save(user.copy(lastAd = n)) }
+  }
+
   /** Bitmiş ya da yarım resmi boş haline döndürür ve açar. */
-  fun restart() {
+  fun restart() = repaint(emptyList())
+  /** Yanlış boyanan parçaları boşaltıp boyamaya döner. */
+  fun fixMistakes() { val s = session ?: return; repaint(s.order.filter { it.color == s.level.truth[it.region] }) }
+
+  private fun repaint(keep: List<Stroke>) {
     val s = session ?: return; val no = s.level.no
-    s.clear(); previews.remove(no)
-    user = user.copy(levels = user.levels + (no to progress(no).copy(count = 0, doneAt = 0)), last = no)
+    s.reset(keep); previews.remove(no)
+    user = user.copy(levels = user.levels + (no to progress(no).copy(count = keep.size, doneAt = 0, wrong = 0)), last = no)
     flush(); screen = Screen.Paint(no)
   }
 
-  /** İpucu: seçili renkte kalan en büyük parça. İpucu yoksa null. */
+  // --- reklam ve puanlama ---
+  private var lastAdAt = 0L; private var away = false; private var ownTrip = false
+
+  fun onBackground() { flush(); away = true }
+  /** Arka plandan dönüş. Paylaşma ya da puanlama için bizim açtığımız sayfadan dönüşte reklam çıkmaz. */
+  fun onForeground() {
+    val back = away && !ownTrip
+    if (away) ownTrip = false
+    away = false
+    if (back && !user.adFree && AdPlan.appOpenDue(nowMs(), lastAdAt) && ads.showAppOpen()) lastAdAt = nowMs()
+  }
+
+  fun share(image: ImageBitmap, text: String) { ownTrip = true; platform.shareImage(image, text) }
+
+  val showRate get() = platform.canRate && !user.rated && user.levels.count { it.value.finishes > 0 } >= RATE_AFTER
+  fun rate() { ownTrip = true; save(user.copy(rated = true)); platform.openRating() }
+
+  /** İpucu: seçili numaradan kalan en büyük boş parça, o numara bittiyse herhangi bir boş parça. İpucu yoksa null. */
   fun hint(): Region? {
     val s = session ?: return null
     if (user.hints <= 0) return null
-    val r = s.level.byColor[s.color].filter { !s.filled[it.index] }.maxByOrNull { it.radius } ?: return null
+    val r = s.level.byColor[s.color].filter { !s.filled[it.index] }.maxByOrNull { it.radius }
+      ?: s.level.regions.filter { !s.filled[it.index] }.maxByOrNull { it.radius } ?: return null
     save(user.copy(hints = user.hints - 1))
     return r
   }

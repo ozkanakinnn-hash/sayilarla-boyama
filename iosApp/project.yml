@@ -28,11 +28,14 @@ targets:
         UIRequiresFullScreen: true
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false
+        AppStoreID: $(APP_STORE_ID)
         NSPhotoLibraryAddUsageDescription: Boyadığın resmi paylaşım menüsünden Fotoğraflar'a kaydetmek için gerekir.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: akin.ai6
         PRODUCT_NAME: Tual
+        # App Store Connect → App Information → Apple ID (yalnız rakam). Boşken "Bizi puanla" düğmesi görünmez.
+        APP_STORE_ID: ""
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"

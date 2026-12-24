@@ -1,9 +1,12 @@
 package akin.tual
 
+import akin.tual.ads.AdPlan
 import akin.tual.model.AppJson
 import akin.tual.model.Level
 import akin.tual.model.LevelInfo
+import akin.tual.model.Stroke
 import akin.tual.model.UserState
+import akin.tual.model.accuracy
 import akin.tual.model.dailyLevel
 import akin.tual.model.decodeOrder
 import akin.tual.model.encodeOrder
@@ -61,8 +64,27 @@ class LogicTest {
   }
 
   @Test fun `boyama sırası bozuk kayıtta da güvenle okunur`() {
-    assertEquals(listOf(3, 1, 2), decodeOrder(encodeOrder(listOf(3, 1, 2)), 10))
-    assertEquals(listOf(3, 1), decodeOrder("3,x,3,99,-1,1,", 10)); assertEquals(emptyList<Int>(), decodeOrder(null, 10))
+    val truth = listOf(0, 1, 2, 0); val order = listOf(Stroke(3, 0), Stroke(1, 2), Stroke(2, 2))
+    assertEquals("3,1:2,2", encodeOrder(order, truth)); assertEquals(order, decodeOrder("3,1:2,2", truth, 3))
+    assertEquals(listOf(Stroke(3, 0), Stroke(1, 1)), decodeOrder("3,x,3:1,99,-1,1,2:7,2:y,", truth, 3)); assertEquals(emptyList<Stroke>(), decodeOrder(null, truth, 3))
+  }
+
+  @Test fun `başarı yüzdesi tek yanlışta bile 100 olmaz`() {
+    assertEquals(100, accuracy(971, 0)); assertEquals(99, accuracy(971, 1)); assertEquals(75, accuracy(200, 50)); assertEquals(0, accuracy(10, 10))
+  }
+
+  @Test fun `yardımsız bölümde parmağın altındaki parça seçilir, renk uymasa da`() {
+    val l = level(20); val filled = BooleanArray(l.regions.size)
+    l.regions.filter { it.radius > 30 }.forEach { r -> assertEquals(r.index, l.pickFree(r.label, (r.color + 1) % l.palette.size, filled, 10f)?.index) }
+    val r = l.regions.maxBy { it.radius }; filled[r.index] = true
+    assertEquals(r.index, l.pickFree(r.label, 0, filled, 10f)?.index)
+  }
+
+  @Test fun `bölüm reklamı ilk 5 geçişte yok, sonra iki geçişte bir`() {
+    var last = 0; val shown = (1..14).filter { n -> AdPlan.interstitialDue(n, last).also { if (it) last = n } }
+    assertEquals(listOf(7, 9, 11, 13), shown)
+    assertTrue(AdPlan.interstitialDue(10, 7)) // hazır olmayan reklam sıradaki geçişe kalır
+    assertTrue(!AdPlan.appOpenDue(50_000, 30_000) && AdPlan.appOpenDue(60_000, 30_000))
   }
 
   @Test fun `günün resmi 50 gün tekrar etmez, seri doğru sayılır`() {

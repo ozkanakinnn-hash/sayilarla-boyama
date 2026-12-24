@@ -115,7 +115,9 @@ import kotlinx.datetime.number
       .clickable(role = Role.Button) { app.open(no) }.testTag("level_$no").semantics { contentDescription = "$no. ${app.name(no)}, ${t.percent(if (done) 100 else percent)}" }) {
       if (percent > 0 && !done) Current(app, no, Modifier.fillMaxSize()) else Thumb(app, no, Modifier.fillMaxSize(), blank = !done)
       Box(Modifier.padding(7.dp).heightIn(min = 28.dp).widthIn(min = 28.dp).clip(CircleShape).background(p.card).padding(horizontal = 7.dp), Alignment.Center) { Text("$no", LocalType.current.number) }
-      if (done) Box(Modifier.align(Alignment.BottomEnd).padding(7.dp).size(27.dp).clip(CircleShape).background(p.accent), Alignment.Center) { Icon(Icons.Check, 17.dp, p.onAccent) }
+      if (done) Box(Modifier.align(Alignment.BottomEnd).padding(7.dp).heightIn(min = 27.dp).widthIn(min = 27.dp).clip(CircleShape).background(p.accent).padding(horizontal = 6.dp), Alignment.Center) {
+        val score = app.accuracy(no); if (score == 100) Icon(Icons.Check, 17.dp, p.onAccent) else Text(t.percent(score), LocalType.current.small, color = p.onAccent)
+      }
       else if (percent > 0) Bar(percent / 100f, Modifier.align(Alignment.BottomCenter).padding(9.dp).fillMaxWidth().height(6.dp))
     }
   }
@@ -179,8 +181,6 @@ private enum class Open { THEME, LANG, IMAGES, LICENSES }
   Page(t.settingsTitle, "settings", if (p.dark) p.bg else p.soft) {
     Group(t.paintGroup) {
       SwitchRow(Icons.TextSize, t.bigNumbers, s.bigNumbers, "set_big") { v -> app.update { it.copy(bigNumbers = v) } }
-      SwitchRow(Icons.Scan, t.highlight, s.highlight, "set_highlight") { v -> app.update { it.copy(highlight = v) } }
-      SwitchRow(Icons.Skip, t.autoNext, s.autoNext, "set_auto") { v -> app.update { it.copy(autoNext = v) } }
       SwitchRow(Icons.Vibrate, t.vibration, s.vibration, "set_vibration") { v -> app.update { it.copy(vibration = v) } }
     }
     Group(t.lookGroup) {
@@ -189,6 +189,8 @@ private enum class Open { THEME, LANG, IMAGES, LICENSES }
       LinkRow(Icons.Globe, t.language, langs.first { it.first == s.lang }.second, "set_lang") { show(Open.LANG) }
     }
     Group(t.aboutGroup) {
+      if (app.platform.canRate) LinkRow(Icons.Star, t.rate, null, "set_rate") { app.rate() }
+      app.ads.privacyOptions?.let { form -> LinkRow(Icons.Shield, t.adChoices, null, "set_ads") { form() } }
       LinkRow(Icons.Images, t.images, null, "set_images") { show(Open.IMAGES) }
       LinkRow(Icons.Info, t.licenses, null, "set_licenses") { show(Open.LICENSES) }
       ValueRow(Icons.Palette, t.version, app.platform.appVersion)

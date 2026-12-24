@@ -163,7 +163,8 @@ import androidx.compose.ui.unit.dp
 /** Bölümün küçük resmi; hazır olana kadar yumuşak zemin görünür. */
 @Composable fun Thumb(app: AppState, no: Int, modifier: Modifier, blank: Boolean, scale: ContentScale = ContentScale.Crop) {
   val kind = if (blank) 'c' else 'k'
-  val img by produceState<ImageBitmap?>(app.cachedThumb(kind, no), kind, no) { value = runCatching { app.thumb(kind, no) }.getOrNull() }
+  val own = !blank && app.isDone(no) && app.progress(no).wrong > 0 // yanlışı olan resim oyuncunun boyadığı haliyle görünür
+  val img by produceState<ImageBitmap?>(if (own) app.cachedOwnThumb(no) else app.cachedThumb(kind, no), kind, no, own, app.progress(no).doneAt) { value = runCatching { if (own) app.ownThumb(no) else app.thumb(kind, no) }.getOrNull() }
   Box(modifier.background(LocalPalette.current.soft)) {
     img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = scale, colorFilter = if (blank && LocalPalette.current.dark) Dim else null) }
   }

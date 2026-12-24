@@ -5,7 +5,8 @@ import akin.tual.model.Settings
 import akin.tual.model.ThemeMode
 import akin.tual.model.UserState
 import akin.tual.model.AppJson
-import akin.tual.model.encodeOrder
+import akin.tual.model.Level
+import akin.tual.model.Stroke
 import akin.tual.platform.Haptic
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -51,11 +52,15 @@ class ScreensTest {
 
   @Before fun context() = initResources()
 
-  private fun start(u: UserState = UserState(tutorialDone = true), orders: Map<Int, List<Int>> = emptyMap()) {
+  private val ads = FakeAds()
+  private fun truth(n: Int) = Level.parse(n, File(levelDir, "B%02d.tual".format(n)).readBytes()).truth
+
+  private fun start(u: UserState = UserState(tutorialDone = true, freeTipDone = true), orders: Map<Int, List<Int>> = emptyMap(), wrongs: Map<Int, String> = emptyMap()) {
     platform.files.write("user.json", AppJson.encodeToString(UserState.serializer(), u))
-    orders.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), encodeOrder(o)) }
+    orders.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o.joinToString(",")) }
+    wrongs.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o) }
     rule.runOnUiThread {
-      app = AppState(platform, CoroutineScope(Dispatchers.Main.immediate), Dispatchers.Main.immediate); app.load()
+      app = AppState(platform, CoroutineScope(Dispatchers.Main.immediate), Dispatchers.Main.immediate, ads); app.load()
       rule.activity.setContent { TualApp(app) }
     }
     rule.waitUntil(20_000) { app.infos.isNotEmpty() }; rule.waitForIdle()
@@ -73,21 +78,21 @@ class ScreensTest {
     down(Offset(width / 2f + (p.x - l.width / 2f) * s, height / 2f + (p.y - l.height / 2f) * s)); up()
   }
 
-  @Test fun `dokununca doğru numara boyanır, yanlış numara uyarır, ilerleme saklanır`() {
+  @Test fun `yardımlı bölümde doğru numara boyanır, yanlış numara uyarır, ilerleme saklanır`() {
     start(); tap("play"); waitSession()
     val s = app.session!!; val right = s.level.byColor[0].maxBy { it.radius }; val wrong = s.level.regions.filter { it.color != 0 }.maxBy { it.radius }
     touch(right.label); rule.waitForIdle()
-    assertEquals(listOf(right.index), s.order.toList()); assertTrue(Haptic.TICK in platform.haptics)
+    assertEquals(listOf(Stroke(right.index, 0)), s.order.toList()); assertTrue(Haptic.TICK in platform.haptics)
     touch(wrong.label); rule.waitForIdle()
     assertEquals(1, s.order.size); rule.onNodeWithText(Tr.wrongNumber(wrong.color + 1)).assertIsDisplayed()
     tap("back"); rule.waitForIdle()
     assertEquals("${right.index}", platform.files.read("bolum-01.txt"))
     tap("play"); waitSession()
-    assertEquals(listOf(right.index), app.session!!.order.toList())
+    assertEquals(listOf(Stroke(right.index, 0)), app.session!!.order.toList())
   }
 
   @Test fun `son parça boyanınca resim biter, ipucu kazanılır, galeriye girer`() {
-    val n = 89; start(UserState(tutorialDone = true, levels = mapOf(1 to Progress(count = n - 1))), mapOf(1 to (0 until n - 1).toList())); tap("play"); waitSession()
+    val n = 89; start(UserState(tutorialDone = true, freeTipDone = true, levels = mapOf(1 to Progress(count = n - 1))), mapOf(1 to (0 until n - 1).toList())); tap("play"); waitSession()
     val s = app.session!!; val r = s.level.regions[n - 1]; assertEquals(r.color, s.color)
     touch(r.label); rule.waitForIdle(); assertEquals(n, s.order.size); rule.waitUntil(10_000) { app.screen is Screen.Finish }; rule.waitForIdle()
     rule.onNodeWithTag("result_title").assertTextContains("Şakayık bitti"); assertEquals(5 + HINTS_PER_PICTURE, app.user.hints); assertTrue(app.isDone(1))
@@ -98,8 +103,45 @@ class ScreensTest {
     assertTrue(app.screen is Screen.Paint); assertEquals(0, app.session!!.order.size); assertFalse(app.isDone(1))
   }
 
+  @Test fun `yardımsız bölümde yanlış renk boyanır, uyarı çıkmaz, renk kendiliğinden değişmez`() {
+    start(UserState(tutorialDone = true, last = 4)); rule.waitForIdle(); tap("play"); waitSession(); rule.onNodeWithText(Tr.freeTip).assertIsDisplayed(); shot("yardimsiz-1-bos")
+    val s = app.session!!; assertFalse(s.assisted); val r = s.level.regions.filter { it.color == 3 }.maxBy { it.radius }
+    tap("color_1"); touch(r.label); rule.waitForIdle()
+    assertEquals(listOf(Stroke(r.index, 1)), s.order.toList()); assertFalse(Haptic.WRONG in platform.haptics)
+    tap("color_3"); touch(r.label); rule.waitForIdle() // üstüne doğrusunu sürer
+    assertEquals(listOf(Stroke(r.index, 3)), s.order.toList()); assertEquals(3, s.color)
+    s.level.byColor[3].filter { it != r }.forEach { rule.runOnUiThread { app.fill(it) } }
+    assertEquals(3, s.color); tap("back"); rule.waitForIdle(); assertEquals(s.order.joinToString(",") { "${it.region}" }, platform.files.read("bolum-04.txt"))
+  }
+
+  @Test fun `yanlışlar yüzdeyle bildirilir ve düzeltilebilir`() {
+    val truth = truth(5); val n = truth.size; val bad = (0 until n - 1).filter { it % 9 == 0 }
+    start(UserState(tutorialDone = true, last = 5, levels = mapOf(1 to Progress(9, 1, 1), 2 to Progress(9, 2, 1), 5 to Progress(count = n - 1))), wrongs = mapOf(5 to (0 until n - 1).joinToString(",") { if (it in bad) "$it:${(truth[it] + 4) % 17}" else "$it" }))
+    rule.waitUntil(20_000) { app.previews[5] != null }; tap("play"); waitSession(); shot("yardimsiz-2-yanlisli")
+    val s = app.session!!; val r = s.level.regions[n - 1]; tap("hint"); rule.waitForIdle(); tap("fit"); rule.waitForIdle()
+    rule.runOnUiThread { s.color = r.color }; touch(r.label); rule.waitForIdle(); assertEquals(n, s.order.size); rule.waitUntil(10_000) { app.screen is Screen.Finish }; rule.waitForIdle()
+    val score = (n - bad.size) * 100 / n; rule.onNodeWithTag("score").assertTextContains("%$score"); shot("yardimsiz-3-bitis")
+    rule.onNodeWithTag("rate").assertIsDisplayed(); tap("rate"); assertEquals(1, platform.ratings); rule.waitForIdle(); rule.onNodeWithTag("rate").assertDoesNotExist()
+    tap("fix"); rule.waitForIdle(); assertTrue(app.screen is Screen.Paint); assertEquals(n - bad.size, app.session!!.order.size); assertEquals(0, app.session!!.wrong)
+  }
+
+  @Test fun `reklamlar yalnız sırası gelince çıkar`() {
+    start(UserState(tutorialDone = true, passed = 5, levels = mapOf(1 to Progress(88, 0, 0))), mapOf(1 to (0 until 88).toList())); assertEquals(1, ads.started)
+    fun finishFirst() { tap("play"); waitSession(); rule.runOnUiThread { val s = app.session!!; s.level.regions.filter { !s.filled[it.index] }.forEach { r -> s.color = r.color; app.fill(r) }; app.finish(1) }; rule.waitForIdle(); tap("to_levels"); rule.waitForIdle() }
+    finishFirst(); assertEquals(6, app.user.passed); assertTrue(ads.shown.isEmpty())
+    ads.ready = false; finishFirst(); assertTrue(ads.shown.isEmpty())
+    ads.ready = true; finishFirst(); assertEquals(listOf("bölüm"), ads.shown); assertEquals(8, app.user.lastAd)
+    rule.runOnUiThread { app.onBackground(); app.onForeground() }; assertEquals(1, ads.shown.size) // az önce reklam çıktı
+  }
+
+  @Test fun `arka plandan dönünce reklam çıkar, ilk açılışta ve paylaşım dönüşünde çıkmaz`() {
+    start(); rule.runOnUiThread { app.onForeground() }; assertTrue(ads.shown.isEmpty())
+    rule.runOnUiThread { app.share(androidx.compose.ui.graphics.ImageBitmap(1, 1), ""); app.onBackground(); app.onForeground() }; assertTrue(ads.shown.isEmpty())
+    rule.runOnUiThread { app.onBackground(); app.onForeground() }; assertEquals(listOf("dönüş"), ads.shown)
+  }
+
   @Test fun `ipucu yakınlaştırır ve hakkı bitince uyarır`() {
-    start(UserState(tutorialDone = true, hints = 1)); tap("play"); waitSession()
+    start(UserState(tutorialDone = true, freeTipDone = true, hints = 1)); tap("play"); waitSession()
     tap("hint"); rule.waitForIdle(); assertEquals(0, app.user.hints)
     tap("hint"); rule.waitForIdle(); rule.onNodeWithText(Tr.noHints).assertIsDisplayed(); shot("ipucu")
     tap("fit"); rule.waitForIdle()
@@ -115,7 +157,7 @@ class ScreensTest {
   }
 
   @Test fun `menüden baştan başlanır, ayarlar uygulanır`() {
-    start(UserState(tutorialDone = true, levels = mapOf(1 to Progress(count = 3))), mapOf(1 to listOf(0, 1, 2))); tap("play"); waitSession()
+    start(UserState(tutorialDone = true, freeTipDone = true, levels = mapOf(1 to Progress(count = 3))), mapOf(1 to listOf(0, 1, 2))); tap("play"); waitSession()
     tap("menu"); rule.waitForIdle(); shot("menu"); tap("menu_big"); assertTrue(app.settings.bigNumbers)
     tap("menu_restart"); rule.waitForIdle(); tap("confirm_yes"); rule.waitForIdle(); assertEquals(0, app.session!!.order.size); assertEquals("", platform.files.read("bolum-01.txt"))
     tap("back"); tap("tab_settings"); rule.onNodeWithTag("set_theme").performScrollTo(); tap("set_theme"); rule.waitForIdle(); tap("theme_dark"); assertEquals(ThemeMode.DARK, app.settings.theme)
@@ -128,9 +170,9 @@ class ScreensTest {
   }
 
   private fun demo(): Pair<UserState, Map<Int, List<Int>>> {
-    val l = akin.tual.model.Level.parse(7, File(levelDir, "B07.tual").readBytes()); val order = l.regions.sortedBy { (it.color * 7) % 19 * 1000 + it.index }.map { it.index }.take(96)
+    val l = Level.parse(7, File(levelDir, "B07.tual").readBytes()); val order = l.regions.sortedBy { (it.color * 7) % 19 * 1000 + it.index }.map { it.index }.take(96)
     val done = (1..6).associateWith { Progress(count = 999, doneAt = 1000L + it, finishes = 1) }; val d = platform.day
-    return UserState(tutorialDone = true, last = 7, hints = 8, levels = done + (7 to Progress(count = 96)), days = (d - 3..d).toSet(), daily = setOf(d - 1, d - 2, d - 3)) to mapOf(7 to order)
+    return UserState(tutorialDone = true, freeTipDone = true, last = 7, hints = 8, levels = done + (7 to Progress(count = 96)), days = (d - 3..d).toSet(), daily = setOf(d - 1, d - 2, d - 3)) to mapOf(7 to order)
   }
 
   private fun tour(prefix: String, u: UserState, o: Map<Int, List<Int>>) {
