@@ -42,43 +42,49 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Akış testleri. SHOTS=klasör verilirse her ekranın görüntüsü de yazılır. */
+/** Ekran testlerinin ortak kısmı. SHOTS=klasör verilirse her ekranın görüntüsü de yazılır. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w393dp-h852dp-xxhdpi")
-class ScreensTest {
+abstract class ScreenBase {
   @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
-  private val platform = FakePlatform(); private lateinit var app: AppState
-  private val shots = System.getenv("SHOTS")
+  protected val platform = FakePlatform(); protected lateinit var app: AppState
+  protected val shots = System.getenv("SHOTS")
 
   @Before fun context() = initResources()
 
-  private val ads = FakeAds()
-  private fun truth(n: Int) = Level.parse(n, File(levelDir, "B%02d.tual".format(n)).readBytes()).truth
+  protected var ads = FakeAds(); protected var time = 1_000_000_000L; protected val minute = 60_000L
+  protected fun truth(n: Int) = Level.parse(n, File(levelDir, "B%02d.tual".format(n)).readBytes()).truth
 
-  private fun start(u: UserState = UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true), orders: Map<Int, List<Int>> = emptyMap(), wrongs: Map<Int, String> = emptyMap()) {
+  protected fun start(u: UserState = UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true), orders: Map<Int, List<Int>> = emptyMap(), wrongs: Map<Int, String> = emptyMap()) {
     platform.files.write("user.json", AppJson.encodeToString(UserState.serializer(), u))
     orders.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o.joinToString(",")) }
     wrongs.forEach { (n, o) -> platform.files.write("bolum-%02d.txt".format(n), o) }
     rule.runOnUiThread {
-      app = AppState(platform, CoroutineScope(Dispatchers.Main.immediate), Dispatchers.Main.immediate, ads); app.load()
+      app = AppState(platform, CoroutineScope(Dispatchers.Main.immediate), Dispatchers.Main.immediate, ads) { time }; app.load()
       rule.activity.setContent { TualApp(app) }
     }
     rule.waitUntil(20_000) { app.infos.isNotEmpty() }; rule.waitForIdle()
   }
-  private fun tap(tag: String) = rule.onNodeWithTag(tag).performClick()
-  private fun waitSession() { rule.waitUntil(20_000) { app.session != null }; rule.waitForIdle() }
-  private fun shot(name: String) {
+  protected fun tap(tag: String) = rule.onNodeWithTag(tag).performClick()
+  protected fun waitSession() { rule.waitUntil(20_000) { app.session != null }; rule.waitForIdle() }
+  protected fun shot(name: String) {
     if (shots == null) return
     rule.waitForIdle(); Thread.sleep(150); rule.waitForIdle()
     rule.runOnUiThread { val v = rule.activity.window.decorView as View; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); File(shots).mkdirs(); File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
   }
   /** Sayfadaki noktaya ekrandan dokunur (yakınlaştırma yokken). */
-  private fun touch(p: Offset) = rule.onNodeWithTag("canvas").performTouchInput {
+  protected fun touch(p: Offset) = rule.onNodeWithTag("canvas").performTouchInput {
     val l = app.session!!.level; val s = minOf(width / l.width.toFloat(), height / l.height.toFloat())
     down(Offset(width / 2f + (p.x - l.width / 2f) * s, height / 2f + (p.y - l.height / 2f) * s)); up()
   }
+}
 
+/** Akış testleri */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h852dp-xxhdpi")
+class ScreensTest : ScreenBase() {
   @Test fun `yardımlı bölümde doğru numara boyanır, yanlış numara uyarır, ilerleme saklanır`() {
     start(); tap("play"); waitSession()
     val s = app.session!!; val right = s.level.byColor[0].maxBy { it.radius }; val wrong = s.level.regions.filter { it.color != 0 }.maxBy { it.radius }
@@ -148,16 +154,46 @@ class ScreensTest {
     finishFirst(); assertEquals(6, app.user.passed); assertTrue(ads.shown.isEmpty())
     ads.ready = false; finishFirst(); assertTrue(ads.shown.isEmpty())
     ads.ready = true; finishFirst(); assertEquals(listOf("bölüm"), ads.shown); assertEquals(8, app.user.lastAd)
-    rule.runOnUiThread { app.onBackground(); app.onForeground() }; assertEquals(1, ads.shown.size) // az önce reklam çıktı
+    rule.runOnUiThread { app.onBackground(); app.onForeground() }; assertEquals(1, ads.shown.size) // hemen döndü
   }
 
-  @Test fun `arka plandan dönünce reklam çıkar, ilk açılışta ve paylaşım dönüşünde çıkmaz`() {
+  @Test fun `dönüş reklamı 5 dakikadan uzun ayrılınca çıkar, ilk açılışta ve paylaşım dönüşünde çıkmaz`() {
+    fun trip(minutes: Int) = rule.runOnUiThread { app.onBackground(); time += minutes * minute; app.onForeground() }
     start(); rule.runOnUiThread { app.onForeground() }; assertTrue(ads.shown.isEmpty())
-    rule.runOnUiThread { app.share(androidx.compose.ui.graphics.ImageBitmap(1, 1), ""); app.onBackground(); app.onForeground() }; assertTrue(ads.shown.isEmpty())
-    rule.runOnUiThread { app.onBackground(); app.onForeground() }; assertEquals(listOf("dönüş"), ads.shown)
+    rule.runOnUiThread { app.share(androidx.compose.ui.graphics.ImageBitmap(1, 1), "") }; trip(10); assertTrue(ads.shown.isEmpty())
+    trip(4); assertTrue(ads.shown.isEmpty()); trip(5); assertEquals(listOf("dönüş"), ads.shown)
   }
 
-  @Test fun `ipucu yakınlaştırır ve hakkı bitince uyarır`() {
+  @Test fun `ipucu bitince reklam izleyen 3 ipucu alır, yarıda bırakan almaz`() {
+    start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, hints = 0, last = 4)); tap("play"); waitSession()
+    tap("hint"); rule.waitForIdle(); shot("ipucu-teklif"); ads.reward = false; tap("offer_watch"); rule.waitForIdle(); assertEquals(0, app.user.hints)
+    ads.reward = true; ads.ready = false; tap("hint"); rule.waitForIdle(); tap("offer_watch"); rule.waitForIdle(); rule.onNodeWithText(Tr.adNotReady).assertIsDisplayed(); assertEquals(0, app.user.hints)
+    ads.ready = true; tap("hint"); rule.waitForIdle(); tap("offer_watch"); rule.waitForIdle(); assertEquals(HINTS_PER_AD, app.user.hints)
+    assertTrue("\"hints\":3" in platform.files.read("user.json")!!)
+  }
+
+  @Test fun `son 5 parça işaretlenir, ipucu ücretsiz olur`() {
+    val n = truth(5).size
+    start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, hints = 0, last = 5, levels = mapOf(5 to Progress(count = n - 6))), mapOf(5 to (6 until n).toList())); tap("play"); waitSession()
+    val s = app.session!!; assertFalse(s.last); val r = s.level.regions.take(6).maxBy { it.radius }
+    rule.runOnUiThread { s.color = r.color }; touch(r.label); rule.waitForIdle(); assertTrue(s.last); rule.onNodeWithText(Tr.lastParts).assertIsDisplayed(); shot("son-5")
+    tap("hint"); rule.waitForIdle(); assertEquals(0, app.user.hints); assertTrue(ads.shown.isEmpty()); shot("son-5-yakin")
+  }
+
+  @Test fun `21 sonrasında sayılar menüden açılır`() {
+    start(UserState(tutorialDone = true)); rule.runOnUiThread { app.open(21) }; waitSession(); rule.onNodeWithText(Tr.bareTip).assertIsDisplayed(); rule.onNodeWithTag("uses_0", true).assertDoesNotExist()
+    tap("menu"); rule.waitForIdle(); tap("menu_counts"); rule.waitForIdle(); tap("menu_close"); rule.waitForIdle(); rule.onNodeWithTag("uses_0", true).assertExists(); assertTrue(app.settings.showCounts)
+  }
+
+  @Test fun `günün resmini bitiren günde bir kez 1 ipucu alır`() {
+    start(); val no = app.daily(platform.day); tap("tab_daily"); rule.onNodeWithTag("daily_gift").performScrollTo().assertIsDisplayed()
+    fun paint() = rule.runOnUiThread { val s = app.session!!; s.level.regions.forEach { r -> s.color = r.color; app.fill(r) }; app.finish(1) }
+    rule.runOnUiThread { app.open(no) }; waitSession(); paint(); rule.waitForIdle(); assertEquals(5 + HINTS_PER_PICTURE + HINTS_PER_DAILY, app.user.hints); rule.onNodeWithText(Tr.hintsEarned(4), substring = true).assertExists()
+    rule.runOnUiThread { app.restart() }; rule.waitForIdle(); paint(); assertEquals(5 + HINTS_PER_PICTURE + HINTS_PER_DAILY, app.user.hints)
+  }
+
+  @Test fun `ipucu yakınlaştırır ve reklamsız sürümde hakkı bitince uyarır`() {
+    ads = FakeAds(enabled = false)
     start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, hints = 1)); tap("play"); waitSession()
     tap("hint"); rule.waitForIdle(); assertEquals(0, app.user.hints)
     tap("hint"); rule.waitForIdle(); rule.onNodeWithText(Tr.noHints).assertIsDisplayed(); shot("ipucu")
@@ -185,7 +221,13 @@ class ScreensTest {
     start()
     listOf(8, 50).forEach { n -> rule.onNodeWithTag("levels").performScrollToNode(hasTestTag("level_$n")); tap("level_$n"); waitSession(); assertEquals(n, app.session!!.level.no); tap("back"); rule.waitForIdle() }
   }
+}
 
+/** Bütün ekranların turu; ayrı sınıf, iki sınıf yan yana koşar. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h852dp-xxhdpi")
+class TourTest : ScreenBase() {
   private fun demo(): Pair<UserState, Map<Int, List<Int>>> {
     val l = Level.parse(7, File(levelDir, "B07.tual").readBytes()); val order = l.regions.sortedBy { (it.color * 7) % 19 * 1000 + it.index }.map { it.index }.take(96)
     val done = (1..6).associateWith { Progress(count = 999, doneAt = 1000L + it, finishes = 1) }; val d = platform.day

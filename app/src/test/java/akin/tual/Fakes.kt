@@ -27,12 +27,13 @@ class FakePlatform(override var languageCode: String = "tr", var day: Int = 20_8
   override fun shareImage(image: ImageBitmap, text: String) { shared = image }
 }
 
-class FakeAds : akin.tual.ads.AdProvider {
-  override val enabled = true
+class FakeAds(override val enabled: Boolean = true) : akin.tual.ads.AdProvider {
   var ready = true; val shown = mutableListOf<String>(); var started = 0
   override fun start() { started++ }
   override fun showInterstitial() = ready.also { if (it) shown += "bölüm" }
   override fun showAppOpen() = ready.also { if (it) shown += "dönüş" }
+  var reward = true
+  override fun showRewarded(onReward: () -> Unit) = ready.also { if (it) { shown += "ödül"; if (reward) onReward() } }
   override val privacyOptions: (() -> Unit)? = null
 }
 

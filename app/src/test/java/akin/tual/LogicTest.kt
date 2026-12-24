@@ -81,10 +81,11 @@ class LogicTest {
   }
 
   @Test fun `bölüm reklamı ilk 5 geçişte yok, sonra iki geçişte bir`() {
-    var last = 0; val shown = (1..14).filter { n -> AdPlan.interstitialDue(n, last).also { if (it) last = n } }
+    var last = 0; val shown = (1..14).filter { n -> AdPlan.interstitialDue(n, last, 60_000, 0).also { if (it) last = n } }
     assertEquals(listOf(7, 9, 11, 13), shown)
-    assertTrue(AdPlan.interstitialDue(10, 7)) // hazır olmayan reklam sıradaki geçişe kalır
-    assertTrue(!AdPlan.appOpenDue(50_000, 30_000) && AdPlan.appOpenDue(60_000, 30_000))
+    assertTrue(AdPlan.interstitialDue(10, 7, 60_000, 0)) // hazır olmayan reklam sıradaki geçişe kalır
+    assertTrue(!AdPlan.interstitialDue(10, 7, 60_000, 50_000)) // az önce başka reklam çıktı
+    val m = 60_000L; assertTrue(!AdPlan.appOpenDue(10 * m, 6 * m, 0)); assertTrue(AdPlan.appOpenDue(10 * m, 5 * m, 0)); assertTrue(!AdPlan.appOpenDue(10 * m, 5 * m, 10 * m - 1))
   }
 
   @Test fun `günün resmi 50 gün tekrar etmez, seri doğru sayılır`() {

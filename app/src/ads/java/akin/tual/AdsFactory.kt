@@ -13,6 +13,8 @@ import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -29,6 +31,7 @@ private class AdMob(private val app: TualApplication) : AdProvider {
   /** Hazır reklam ve yüklendiği an; bayat reklam gösterilmez (geçiş 1, dönüş 4 saat). */
   private var interstitial: Pair<InterstitialAd, Long>? = null
   private var appOpen: Pair<AppOpenAd, Long>? = null
+  private var rewarded: Pair<RewardedAd, Long>? = null
   private val activity: Activity? get() = app.platform.activity
   private val consent get() = UserMessagingPlatform.getConsentInformation(app)
 
@@ -42,7 +45,7 @@ private class AdMob(private val app: TualApplication) : AdProvider {
   private fun init() {
     if (!consent.canRequestAds() || ready) return
     MobileAds.setRequestConfiguration(RequestConfiguration.Builder().setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_T).build())
-    thread { MobileAds.initialize(app) { activity?.runOnUiThread { ready = true; loadInterstitial(); loadAppOpen() } } }
+    thread { MobileAds.initialize(app) { activity?.runOnUiThread { ready = true; loadInterstitial(); loadAppOpen(); loadRewarded() } } }
   }
 
   private fun now() = SystemClock.elapsedRealtime()
@@ -60,6 +63,14 @@ private class AdMob(private val app: TualApplication) : AdProvider {
     AppOpenAd.load(app, BuildConfig.ADMOB_APP_OPEN_ID, AdRequest.Builder().build(), object : AppOpenAd.AppOpenAdLoadCallback() {
       override fun onAdLoaded(ad: AppOpenAd) { appOpen = ad to now(); ad.fullScreenContentCallback = closing(::loadAppOpen) }
       override fun onAdFailedToLoad(e: LoadAdError) { appOpen = null }
+    })
+  }
+
+  private fun loadRewarded() {
+    rewarded = null
+    RewardedAd.load(app, BuildConfig.ADMOB_REWARDED_ID, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
+      override fun onAdLoaded(ad: RewardedAd) { rewarded = ad to now(); ad.fullScreenContentCallback = closing(::loadRewarded) }
+      override fun onAdFailedToLoad(e: LoadAdError) { rewarded = null }
     })
   }
 
@@ -82,6 +93,14 @@ private class AdMob(private val app: TualApplication) : AdProvider {
     if (now() - at > 4 * HOUR) { loadAppOpen(); return false }
     if (a == null || showing) return false
     showing = true; appOpen = null; ad.show(a)
+    return true
+  }
+
+  override fun showRewarded(onReward: () -> Unit): Boolean {
+    val a = activity; val (ad, at) = rewarded ?: return false.also { if (ready) loadRewarded() }
+    if (now() - at > HOUR) { loadRewarded(); return false }
+    if (a == null || showing) return false
+    showing = true; rewarded = null; ad.show(a) { onReward() }
     return true
   }
 

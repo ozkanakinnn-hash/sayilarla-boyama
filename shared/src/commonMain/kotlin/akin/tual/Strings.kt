@@ -28,7 +28,10 @@ interface Strings {
   val success: String
   fun rightWrong(right: Int, wrong: Int): String
   val allRight: String; val fixWrong: String; val rate: String; val adChoices: String
-  val hintsEarned: String; val replay: String; val share: String
+  val offerTitle: String; val offerText: String; val watchAd: String; val adNotReady: String
+  val lastParts: String; val freeHint: String; val showCounts: String; val dailyGift: String
+  fun hintsEarned(n: Int): String
+  val replay: String; val share: String
   fun next(n: Int, name: String): String
   val allDone: String
   fun shareText(name: String): String
@@ -70,13 +73,18 @@ object Tr : Strings {
   override val noHints = "İpucun bitti. Bitirdiğin her resim 3 ipucu kazandırır."
   override val tutorial = "Alttan bir renk seç, aynı numaralı parçalara dokun. İki parmağınla yakınlaştır."
   override val freeTip = "Rengi seç, aynı numaralı parçaları kendin bul. Rengin altındaki sayı, kaç yerde daha kullanılacağını gösterir."
-  override val bareTip = "Bundan sonra kaç yer kaldığı da yazmaz. Rengi seç, aynı numaralı parçaları kendin bul."
+  override val bareTip = "Bundan sonra kaç yer kaldığı yazmaz. İstersen menüden yeniden açabilirsin."
   override fun uses(n: Int) = "$n yerde daha"
   override val success = "başarı"; override fun rightWrong(right: Int, wrong: Int) = "$right parça doğru, $wrong parça yanlış."
   override val allRight = "Bütün parçalar doğru."; override val fixWrong = "Yanlışları düzelt"; override val rate = "Bizi puanla, destek ol"; override val adChoices = "Reklam tercihleri"
   override fun finished(name: String) = "$name bitti"
   override fun finishedText(parts: Int, colors: Int) = "$parts parçayı $colors renkle boyadın."
-  override val hintsEarned = "3 ipucu kazandın"; override val replay = "Baştan izle"; override val share = "Paylaş"
+  override val offerTitle = "İpucun bitti"; override val offerText = "Kısa bir reklam izle, $HINTS_PER_AD ipucu kazan. Bitirdiğin her yeni resim de $HINTS_PER_PICTURE ipucu kazandırır."
+  override val watchAd = "Reklam izle"; override val adNotReady = "Reklam şu an hazır değil. Biraz sonra yeniden dene."
+  override val lastParts = "Son $LAST_PARTS parça kaldı, yerleri işaretlendi. Artık ipucu da ücretsiz."; override val freeHint = "Göster"
+  override val showCounts = "Renk sayılarını hep göster"; override val dailyGift = "Bugün bitirirsen $HINTS_PER_DAILY ipucu hediye"
+  override fun hintsEarned(n: Int) = "$n ipucu kazandın"
+  override val replay = "Baştan izle"; override val share = "Paylaş"
   override fun next(n: Int, name: String) = "Bölüm $n: $name"
   override val allDone = "Bölümlere dön"
   override fun shareText(name: String) = "$name resmini Tual'de boyadım."
@@ -123,13 +131,18 @@ object En : Strings {
   override val noHints = "You are out of hints. Every picture you finish earns 3 hints."
   override val tutorial = "Pick a color below, then tap the parts with the same number. Pinch to zoom in."
   override val freeTip = "Pick a color and find the matching numbers yourself. The count under a color shows how many places are left for it."
-  override val bareTip = "From here on the counts are gone too. Pick a color and find the matching numbers yourself."
+  override val bareTip = "From here on the counts are gone. You can turn them back on in the menu."
   override fun uses(n: Int) = if (n == 1) "1 more place" else "$n more places"
   override val success = "accuracy"; override fun rightWrong(right: Int, wrong: Int) = "$right parts right, $wrong wrong."
   override val allRight = "Every part is right."; override val fixWrong = "Fix mistakes"; override val rate = "Rate and support us"; override val adChoices = "Ad choices"
   override fun finished(name: String) = "$name finished"
   override fun finishedText(parts: Int, colors: Int) = "You painted $parts parts with $colors colors."
-  override val hintsEarned = "You earned 3 hints"; override val replay = "Replay"; override val share = "Share"
+  override val offerTitle = "You are out of hints"; override val offerText = "Watch a short ad to get $HINTS_PER_AD hints. Every new picture you finish also earns $HINTS_PER_PICTURE."
+  override val watchAd = "Watch ad"; override val adNotReady = "No ad is ready right now. Try again in a moment."
+  override val lastParts = "Only $LAST_PARTS parts left, now marked for you. Hints are free from here."; override val freeHint = "Show me"
+  override val showCounts = "Always show color counts"; override val dailyGift = "Finish it today for $HINTS_PER_DAILY extra hint"
+  override fun hintsEarned(n: Int) = if (n == 1) "You earned 1 hint" else "You earned $n hints"
+  override val replay = "Replay"; override val share = "Share"
   override fun next(n: Int, name: String) = "Level $n: $name"
   override val allDone = "Back to levels"
   override fun shareText(name: String) = "I painted $name in Tual."

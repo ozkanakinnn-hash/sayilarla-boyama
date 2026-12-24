@@ -106,6 +106,12 @@ private class Spread(val region: Region, val color: Int, val at: Offset, val rea
   val tap by rememberUpdatedState(onTap); val hold by rememberUpdatedState(onHold)
   val fontScale = LocalDensity.current.fontScale
 
+  /** Parçanın kenarı; ekranda küçük kalıyorsa çevresine bulunabilir bir halka da çizilir. */
+  fun androidx.compose.ui.graphics.drawscope.DrawScope.mark(r: Region, s: Float) {
+    drawPath(r.path, accent, style = Stroke(4 * density / s, join = StrokeJoin.Round))
+    val half = max(r.bounds.width, r.bounds.height) / 2; if (half * s < 14 * density) drawCircle(accent, half + 14 * density / s, r.bounds.center, style = Stroke(3 * density / s))
+  }
+
   // yalnızca dolan parça varken kare ister; boşta pil harcamaz
   LaunchedEffect(session) {
     snapshotFlow { spreads.isNotEmpty() }.collect { busy ->
@@ -159,7 +165,8 @@ private class Spread(val region: Region, val color: Int, val at: Offset, val rea
         val brush = checks.getOrPut(step) { checker(1 shl step, accent.copy(alpha = .30f)) }
         for (r in level.byColor[session.color]) if (!session.filled[r.index] && r.bounds.overlaps(seen)) { drawPath(r.path, accent.copy(alpha = .13f)); drawPath(r.path, brush) }
       }
-      if (hint != null && !session.filled[hint.index]) drawPath(hint.path, accent, style = Stroke(4 * density / s, join = StrokeJoin.Round))
+      if (hint != null && !session.filled[hint.index]) mark(hint, s)
+      if (session.last && !session.assisted) level.regions.forEach { if (!session.filled[it.index] && it != hint) mark(it, s) }
       if (s > 1.25f) { // yakında çizgiler vektörden: her büyütmede keskin
         val line = Stroke(1.05f * density / s.coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round)
         for (a in level.arcs) if (a.bounds.overlaps(seen) && ((a.a >= 0 && !session.filled[a.a]) || (a.b >= 0 && !session.filled[a.b]))) drawPath(a.path, PageLine, style = line)

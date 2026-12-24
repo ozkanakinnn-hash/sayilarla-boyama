@@ -46,11 +46,17 @@ enum class Tab { LEVELS, DAILY, GALLERY, SETTINGS }
 sealed interface Screen {
   val no: Int
   data class Paint(override val no: Int) : Screen
-  data class Finish(override val no: Int, val earned: Boolean) : Screen
+  /** [earned]: bu bitirişle kazanılan ipucu */
+  data class Finish(override val no: Int, val earned: Int) : Screen
   data class View(override val no: Int) : Screen
 }
 
 const val HINTS_PER_PICTURE = 3
+/** Ödüllü reklam izleyene ve günün resmini bitirene verilen ipucu */
+const val HINTS_PER_AD = 3
+const val HINTS_PER_DAILY = 1
+/** Son bu kadar parçanın yeri kendiliğinden gösterilir, ipucu da ücretsizdir: resim tek küçük parçada takılmasın */
+const val LAST_PARTS = 5
 
 @OptIn(ExperimentalTime::class) fun nowMs() = Clock.System.now().toEpochMilliseconds()
 private fun two(n: Int) = n.toString().padStart(2, '0')
@@ -73,6 +79,7 @@ class Session(val level: Level, val art: ImageBitmap, order: List<Stroke>) {
   fun uses() = IntArray(level.palette.size) { level.byColor[it].size }.also { u -> order.forEach { s -> if (u[s.color] > 0) u[s.color]-- } }
   val total get() = level.regions.size
   val done get() = order.size == total
+  val last get() = !done && total - order.size <= LAST_PARTS
   /** Oyuncunun boyadığı haliyle bitmiş resim */
   val picture: ImageBitmap get() = if (wrong == 0) art else painter.page
   val wrong get() = order.count { it.color != level.truth[it.region] }
@@ -96,7 +103,7 @@ class Session(val level: Level, val art: ImageBitmap, order: List<Stroke>) {
 }
 
 @OptIn(ExperimentalResourceApi::class)
-class AppState(val platform: Platform, private val scope: CoroutineScope, private val work: CoroutineDispatcher = Dispatchers.Default, val ads: AdProvider = NoAds) {
+class AppState(val platform: Platform, private val scope: CoroutineScope, private val work: CoroutineDispatcher = Dispatchers.Default, val ads: AdProvider = NoAds, private val clock: () -> Long = ::nowMs) {
   var user by mutableStateOf(UserState()); private set
   var infos by mutableStateOf<List<LevelInfo>>(emptyList()); private set
   var tab by mutableStateOf(Tab.LEVELS)
@@ -131,9 +138,11 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
 
   private fun save(u: UserState) { user = u; platform.files.write(USER, AppJson.encodeToString(UserState.serializer(), u)) }
   fun update(change: (Settings) -> Settings) = save(user.copy(settings = change(settings)))
+  /** Renklerin altında kaç yer kaldığı yazsın mı */
+  fun counts(s: Session) = s.counted || !s.assisted && settings.showCounts
   /** Bölümün ilk açıklaması; görüldüyse null */
-  fun tip(s: Session) = when { s.assisted -> strings.tutorial.takeIf { !user.tutorialDone }; s.counted -> strings.freeTip.takeIf { !user.freeTipDone }; else -> strings.bareTip.takeIf { !user.bareTipDone } }
-  fun tipSeen(s: Session) { if (tip(s) != null) save(when { s.assisted -> user.copy(tutorialDone = true); s.counted -> user.copy(freeTipDone = true); else -> user.copy(bareTipDone = true) }) }
+  fun tip(s: Session) = when { s.assisted -> strings.tutorial.takeIf { !user.tutorialDone }; counts(s) -> strings.freeTip.takeIf { !user.freeTipDone }; else -> strings.bareTip.takeIf { !user.bareTipDone } }
+  fun tipSeen(s: Session) { if (tip(s) != null) save(when { s.assisted -> user.copy(tutorialDone = true); counts(s) -> user.copy(freeTipDone = true); else -> user.copy(bareTipDone = true) }) }
 
   fun haptic(kind: Haptic) { if (settings.vibration) platform.haptic(kind) }
   private fun play(s: Sound) { if (settings.sound) platform.play(s) }
@@ -215,15 +224,16 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   }
 
   fun finish(now: Long) {
-    val s = session ?: return; val no = s.level.no; val p = progress(no); val first = p.finishes == 0; val today = platform.today()
+    val s = session ?: return; val no = s.level.no; val p = progress(no); val today = platform.today()
+    val daily = daily(today) == no; val earned = (if (p.finishes == 0) HINTS_PER_PICTURE else 0) + if (daily && today !in user.daily) HINTS_PER_DAILY else 0
     user = user.copy(
       levels = user.levels + (no to p.copy(count = s.total, doneAt = now, finishes = p.finishes + 1, wrong = s.wrong)),
-      hints = user.hints + if (first) HINTS_PER_PICTURE else 0,
-      daily = if (daily(today) == no) user.daily + today else user.daily,
+      hints = user.hints + earned,
+      daily = if (daily) user.daily + today else user.daily,
     )
     flush(); previews.remove(no)
     haptic(Haptic.SUCCESS); play(Sound.FINISH)
-    screen = Screen.Finish(no, first)
+    screen = Screen.Finish(no, earned)
   }
 
   /** Bitiş ekranından sıradaki bölüme ya da listeye geçer; sırası geldiyse geçişin üstüne tam ekran reklam açılır. */
@@ -232,7 +242,7 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
     val n = user.passed + 1
     save(user.copy(passed = n))
     if (next != null) open(next) else close()
-    if (!user.adFree && AdPlan.interstitialDue(n, user.lastAd) && ads.showInterstitial()) { lastAdAt = nowMs(); save(user.copy(lastAd = n)) }
+    if (!user.adFree && AdPlan.interstitialDue(n, user.lastAd, clock(), lastAdAt) && ads.showInterstitial()) { lastAdAt = clock(); save(user.copy(lastAd = n)) }
   }
 
   /** Bitmiş ya da yarım resmi boş haline döndürür ve açar. */
@@ -248,29 +258,32 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   }
 
   // --- reklam ve puanlama ---
-  private var lastAdAt = 0L; private var away = false; private var ownTrip = false
+  private var lastAdAt = 0L; private var awaySince = 0L; private var away = false; private var ownTrip = false
 
-  fun onBackground() { flush(); away = true }
-  /** Arka plandan dönüş. Paylaşma ya da puanlama için bizim açtığımız sayfadan dönüşte reklam çıkmaz. */
+  fun onBackground() { flush(); away = true; awaySince = clock() }
+  /** Arka plandan dönüş: yeterince uzun ayrı kalındıysa reklam çıkar. Paylaşma ya da puanlama için bizim açtığımız sayfadan dönüşte reklam çıkmaz. */
   fun onForeground() {
     val back = away && !ownTrip
     if (away) ownTrip = false
     away = false
-    if (back && !user.adFree && AdPlan.appOpenDue(nowMs(), lastAdAt) && ads.showAppOpen()) lastAdAt = nowMs()
+    if (back && !user.adFree && AdPlan.appOpenDue(clock(), awaySince, lastAdAt) && ads.showAppOpen()) lastAdAt = clock()
   }
+
+  /** İpucu için ödüllü reklam açar; hazır değilse false. */
+  fun watchForHints() = ads.showRewarded { lastAdAt = clock(); save(user.copy(hints = user.hints + HINTS_PER_AD)) }
 
   fun share(image: ImageBitmap, text: String) { ownTrip = true; platform.shareImage(image, text) }
 
   val showRate get() = platform.canRate && !user.rated && user.levels.count { it.value.finishes > 0 } >= RATE_AFTER
   fun rate() { ownTrip = true; save(user.copy(rated = true)); platform.openRating() }
 
-  /** İpucu: seçili numaradan kalan en büyük boş parça, o numara bittiyse herhangi bir boş parça. İpucu yoksa null. */
+  /** Son parçalarda ücretsizdir. İpucu: seçili numaradan kalan en büyük boş parça, o numara bittiyse herhangi bir boş parça. İpucu yoksa null. */
   fun hint(): Region? {
     val s = session ?: return null
-    if (user.hints <= 0) return null
+    if (user.hints <= 0 && !s.last) return null
     val r = s.level.byColor[s.color].filter { !s.filled[it.index] }.maxByOrNull { it.radius }
       ?: s.level.regions.filter { !s.filled[it.index] }.maxByOrNull { it.radius } ?: return null
-    save(user.copy(hints = user.hints - 1))
+    if (!s.last) save(user.copy(hints = user.hints - 1))
     return r
   }
 

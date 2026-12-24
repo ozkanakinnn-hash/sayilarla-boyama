@@ -60,3 +60,13 @@ Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yak�
 - `AdProvider` arayüzü ortak kodda, `NoAds` varsayılan; Android'de `clean`/`ads` türleri, iPhone'da `project.ads.yml` + Swift köprüsü. Reklamsız derlemeye SDK girmez.
 - Zamanlama saf işlevde (`AdPlan`) ve testli. Önce sıradaki ekrana geç, reklamı onun üstüne aç: reklam geri çağrısı gelmezse oyun takılmaz.
 - Dönüş reklamı: Android'de görünen ekran sayısıyla ölç (reklam ekranı da sayılır), iPhone'da `scenePhase` `.background` → `.active`. Paylaşma ve mağaza dönüşünde gösterme.
+
+## Oyuncu neden siler (10 rakip, 2023 sonrası 4.160 App Store yorumu, Aralık 2026)
+- 1-2 yıldızlı yorumların %63'ü reklam, %10'u abonelik fiyatı, %4'ü çökme, %3'ü kaybolan ilerleme. Resimler arası reklam çoğunlukla kabul görüyor, boyarken çıkan görmüyor.
+- Kalanlar rahatlama ve sürekli yeni resim için kalıyor. Alışılan çizim tarzını ya da düğme yerini aniden değiştirme.
+- Dönüş reklamına en az ayrılık süresi koy (5 dk), ipucu için ödüllü reklam sun, son birkaç parçayı işaretle.
+- Yorum toplama: `itunes.apple.com/<ülke>/rss/customerreviews/page=N/id=<no>/sortby=mostrecent/json` (sayfa başı 50 yorum).
+
+## Test hızı
+- Robolectric ekran testlerini iki sınıfa böl (akış, ekran turu) ve `maxParallelForks = 2` ver; saat gerektiren kuralları `AppState(clock = ...)` ile dene.
+- Kotlin'den Swift'e geri çağrı gerekiyorsa blok geçirme; Swift üst düzey bir Kotlin işlevini (`onRewarded()`) çağırsın.

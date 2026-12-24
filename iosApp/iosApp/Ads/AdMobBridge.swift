@@ -12,6 +12,7 @@
     private var showing = false
     private var interstitial: (ad: InterstitialAd, at: Date)?
     private var appOpen: (ad: AppOpenAd, at: Date)?
+    private var rewarded: (ad: RewardedAd, at: Date)?
 
     private func id(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
     private var top: UIViewController? {
@@ -37,6 +38,7 @@
           self?.ready = true
           self?.loadInterstitial()
           self?.loadAppOpen()
+          self?.loadRewarded()
         }
       }
     }
@@ -67,6 +69,15 @@
       }
     }
 
+    private func loadRewarded() {
+      rewarded = nil
+      RewardedAd.load(with: id("AdRewardedID"), request: request()) { [weak self] ad, _ in
+        guard let self, let ad else { return }
+        ad.fullScreenContentDelegate = self
+        self.rewarded = (ad, Date())
+      }
+    }
+
     /// Reklam yoksa ya da bayatsa (1 saat) yenisini ister ve false döner: sıradaki fırsatta hazır olur.
     func showInterstitial() -> Bool {
       guard let ready = interstitial, Date().timeIntervalSince(ready.at) < 3600 else {
@@ -92,9 +103,21 @@
       return true
     }
 
+    func showRewarded() -> Bool {
+      guard let ready = rewarded, Date().timeIntervalSince(ready.at) < 3600 else {
+        if self.ready { loadRewarded() }
+        return false
+      }
+      guard !showing, let top else { return false }
+      showing = true
+      rewarded = nil
+      ready.ad.present(from: top) { MainViewControllerKt.onRewarded() }
+      return true
+    }
+
     private func closed(_ ad: FullScreenPresentingAd) {
       showing = false
-      if ad is AppOpenAd { loadAppOpen() } else { loadInterstitial() }
+      if ad is AppOpenAd { loadAppOpen() } else if ad is RewardedAd { loadRewarded() } else { loadInterstitial() }
     }
     func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) { closed(ad) }
     func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) { closed(ad) }

@@ -57,6 +57,7 @@ androidComponents {
       Triple("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713", "admobAppId"),
       Triple("ADMOB_INTERSTITIAL_ID", "ca-app-pub-3940256099942544/1033173712", null),
       Triple("ADMOB_APP_OPEN_ID", "ca-app-pub-3940256099942544/9257395921", null),
+      Triple("ADMOB_REWARDED_ID", "ca-app-pub-3940256099942544/5224354917", null),
     )
     ids.forEach { (key, test, placeholder) ->
       val value = if (release) prop(key) else test
@@ -66,7 +67,7 @@ androidComponents {
   }
 }
 tasks.matching { it.name == "preAdsReleaseBuild" }.configureEach {
-  val missing = listOf("ADMOB_APP_ID", "ADMOB_INTERSTITIAL_ID", "ADMOB_APP_OPEN_ID").filter { prop(it).isEmpty() }
+  val missing = listOf("ADMOB_APP_ID", "ADMOB_INTERSTITIAL_ID", "ADMOB_APP_OPEN_ID", "ADMOB_REWARDED_ID").filter { prop(it).isEmpty() }
   doFirst { check(missing.isEmpty()) { "Reklamlı yayın için gradle.properties içinde eksik: $missing" } }
 }
 
@@ -86,3 +87,5 @@ dependencies {
   testImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+tasks.withType<Test>().configureEach { maxParallelForks = 2 }

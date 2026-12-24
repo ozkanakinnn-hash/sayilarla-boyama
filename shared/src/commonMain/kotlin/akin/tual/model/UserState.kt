@@ -9,6 +9,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable data class Settings(
   val bigNumbers: Boolean = false,
+  /** Kaç yer kaldığı [COUNTED_LEVELS] sonrasında da yazsın */
+  val showCounts: Boolean = false,
   val vibration: Boolean = true,
   val sound: Boolean = true,
   val theme: ThemeMode = ThemeMode.SYSTEM,

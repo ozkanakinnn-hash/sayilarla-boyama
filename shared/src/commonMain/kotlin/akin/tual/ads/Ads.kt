@@ -9,6 +9,8 @@ interface AdProvider {
   fun showInterstitial(): Boolean
   /** Uygulamaya geri dönünce çıkan reklam */
   fun showAppOpen(): Boolean
+  /** İsteyenin izlediği ödüllü reklam. [onReward] yalnız sonuna kadar izlenince çağrılır. Hazır değilse false. */
+  fun showRewarded(onReward: () -> Unit): Boolean
   /** Avrupa'da zorunlu "reklam tercihleri" formu; gerekmiyorsa null */
   val privacyOptions: (() -> Unit)?
 }
@@ -18,6 +20,7 @@ object NoAds : AdProvider {
   override fun start() {}
   override fun showInterstitial() = false
   override fun showAppOpen() = false
+  override fun showRewarded(onReward: () -> Unit) = false
   override val privacyOptions: (() -> Unit)? = null
 }
 
@@ -29,8 +32,10 @@ object AdPlan {
   const val EVERY = 2
   /** İki tam ekran reklam arka arkaya gelmesin */
   const val MIN_GAP_MS = 30_000L
+  /** Dönüş reklamı ancak bu kadar ayrı kalınınca çıkar: mesaja bakıp dönen oyuncu reklam görmez */
+  const val MIN_AWAY_MS = 5 * 60_000L
 
   /** [passed]: bu geçişle birlikte toplam bölüm geçişi, [last]: son reklamın çıktığı geçiş */
-  fun interstitialDue(passed: Int, last: Int) = passed - maxOf(last, FREE_PASSES) >= EVERY
-  fun appOpenDue(now: Long, lastAdAt: Long) = now - lastAdAt >= MIN_GAP_MS
+  fun interstitialDue(passed: Int, last: Int, now: Long, lastAdAt: Long) = passed - maxOf(last, FREE_PASSES) >= EVERY && now - lastAdAt >= MIN_GAP_MS
+  fun appOpenDue(now: Long, awaySince: Long, lastAdAt: Long) = now - awaySince >= MIN_AWAY_MS && now - lastAdAt >= MIN_GAP_MS
 }

@@ -149,6 +149,7 @@ import kotlinx.datetime.number
     Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().aspectRatio(.82f).clip(RoundedCornerShape(24.dp)).border(1.5.dp, p.line, RoundedCornerShape(24.dp)).clickable(role = Role.Button) { app.open(no) }) { Current(app, no, Modifier.fillMaxSize()) }
     Text(t.date(date.day, date.month.number, wd), type.h2, Modifier.padding(top = 16.dp)); Text("${app.name(no)}, ${t.meta(app.info(no).renk, app.info(no).parca)}", type.body, color = p.muted)
     Row(Modifier.padding(top = 6.dp, bottom = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icons.Flame, 18.dp, p.accent); Text(t.streak(streak(app.user.days, today).let { if (today in app.user.days || it > 1) it else 0 }), type.label) }
+    if (!done) Row(Modifier.padding(bottom = 16.dp).testTag("daily_gift"), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icons.Bulb, 18.dp, p.accent); Text(t.dailyGift, type.label) }
     BigButton(if (done) t.dailySeen else if (app.progress(no).count > 0) t.dailyResume else t.dailyOpen, "daily_open", Modifier.fillMaxWidth()) { app.open(no) }
   }
 }
@@ -181,6 +182,7 @@ private enum class Open { THEME, LANG, IMAGES, LICENSES }
   Page(t.settingsTitle, "settings", if (p.dark) p.bg else p.soft) {
     Group(t.paintGroup) {
       SwitchRow(Icons.TextSize, t.bigNumbers, s.bigNumbers, "set_big") { v -> app.update { it.copy(bigNumbers = v) } }
+      SwitchRow(Icons.Palette, t.showCounts, s.showCounts, "set_counts") { v -> app.update { it.copy(showCounts = v) } }
       SwitchRow(Icons.Vibrate, t.vibration, s.vibration, "set_vibration") { v -> app.update { it.copy(vibration = v) } }
     }
     Group(t.lookGroup) {

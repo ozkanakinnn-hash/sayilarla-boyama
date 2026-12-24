@@ -1,6 +1,7 @@
 package akin.tual.ui
 
 import akin.tual.AppState
+import akin.tual.LAST_PARTS
 import akin.tual.LocalStrings
 import akin.tual.Screen
 import akin.tual.Session
@@ -86,7 +87,7 @@ import kotlin.time.ExperimentalTime
 
 @Composable fun PaintScreen(app: AppState, no: Int) {
   val p = LocalPalette.current; val t = LocalStrings.current; val type = LocalType.current; val s = app.session
-  var menu by remember { mutableStateOf(false) }; var ask by remember { mutableStateOf(false) }; var peek by remember { mutableStateOf(false) }
+  var menu by remember { mutableStateOf(false) }; var ask by remember { mutableStateOf(false) }; var peek by remember { mutableStateOf(false) }; var offer by remember { mutableStateOf(false) }
   var note by remember { mutableStateOf<String?>(null) }; var noteId by remember { mutableIntStateOf(0) }
   fun say(text: String) { note = text; noteId++ }
   LaunchedEffect(noteId) { if (note != null) { delay(2600); note = null } }
@@ -107,7 +108,7 @@ import kotlin.time.ExperimentalTime
           Text(t.loadError, type.h2); Spacer(Modifier.size(16.dp)); BigButton(t.retry, "retry") { app.retry() }
         }
         s == null -> Box(Modifier.weight(1f).fillMaxWidth().background(p.soft), Alignment.Center) { Thumb(app, no, Modifier.fillMaxWidth().aspectRatio(1248f / 1824), blank = true) }
-        else -> PaintArea(app, s, Modifier.weight(1f), ::say, note)
+        else -> PaintArea(app, s, Modifier.weight(1f), ::say, note) { offer = true }
       }
     }
     if (peek && s != null) Box(Modifier.fillMaxSize().background(Color(0xE612101D)).clickable(remember { MutableInteractionSource() }, null) { peek = false }.testTag("peek"), Alignment.Center) {
@@ -119,16 +120,22 @@ import kotlin.time.ExperimentalTime
       LinkRow(Icons.Eye, t.showFinished, null, "menu_peek") { menu = false; peek = true }
       SwitchRow(Icons.Volume, t.sound, set.sound, "menu_sound") { v -> app.update { it.copy(sound = v) } }
       SwitchRow(Icons.TextSize, t.bigNumbers, set.bigNumbers, "menu_big") { v -> app.update { it.copy(bigNumbers = v) } }
+      if (s != null && !s.assisted && !s.counted) SwitchRow(Icons.Palette, t.showCounts, set.showCounts, "menu_counts") { v -> app.update { it.copy(showCounts = v) } }
       LinkRow(Icons.Restart, t.restart, null, "menu_restart") { menu = false; ask = true }
       Spacer(Modifier.size(14.dp))
       BigButton(t.backToPaint, "menu_close", Modifier.fillMaxWidth()) { menu = false }; Spacer(Modifier.size(10.dp))
       BigButton(t.toLevels, "menu_exit", Modifier.fillMaxWidth(), secondary = true) { app.back() }
     }
+    Sheet(offer, { offer = false }) {
+      Text(t.offerTitle, type.h2); Spacer(Modifier.size(8.dp)); Text(t.offerText, type.body, color = p.muted); Spacer(Modifier.size(20.dp))
+      BigButton(t.watchAd, "offer_watch", Modifier.fillMaxWidth(), Icons.Play) { offer = false; if (!app.watchForHints()) say(t.adNotReady) }; Spacer(Modifier.size(10.dp))
+      BigButton(t.cancel, "offer_no", Modifier.fillMaxWidth(), secondary = true) { offer = false }
+    }
     Confirm(ask, t.restartAsk, t.restartText, t.restart, t.cancel, { ask = false }) { app.restart() }
   }
 }
 
-@Composable private fun PaintArea(app: AppState, s: Session, modifier: Modifier, say: (String) -> Unit, note: String?) {
+@Composable private fun PaintArea(app: AppState, s: Session, modifier: Modifier, say: (String) -> Unit, note: String?, onNoHints: () -> Unit) {
   val p = LocalPalette.current; val t = LocalStrings.current; val type = LocalType.current; val scope = rememberCoroutineScope(); val set = app.settings
   val view = remember(s) { Viewport(Size(s.level.width.toFloat(), s.level.height.toFloat())) }
   var hint by remember(s) { mutableStateOf<Region?>(null) }
@@ -144,7 +151,7 @@ import kotlin.time.ExperimentalTime
           when {
             r == null || s.done || s.filled[r.index] && (s.assisted || s.colors[r.index] == s.color) -> null
             s.assisted && r.color != s.color -> { app.haptic(Haptic.WRONG); say(t.wrongNumber(r.color + 1)); null }
-            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tipSeen(s); if (app.fill(r)) ending = true; r }
+            else -> { if (hint == r) hint = null; if (s.order.size >= 2) app.tipSeen(s); if (app.fill(r)) ending = true else if (s.total - s.order.size == LAST_PARTS) say(t.lastParts); r }
           }
         },
         onHold = { at -> if (s.assisted) s.level.regionAt(at)?.let { if (!s.filled[it.index]) { s.color = it.color; app.haptic(Haptic.TICK) } } },
@@ -155,11 +162,11 @@ import kotlin.time.ExperimentalTime
         Text(shown, type.label, Modifier.widthIn(max = 420.dp).shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(if (p.dark) p.card else p.ink).padding(16.dp, 11.dp).testTag("note"), Color.White, TextAlign.Center)
       }
     }
-    Colors(s)
+    Colors(s, app.counts(s))
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      Tool(Icons.Bulb, t.hints(app.user.hints), "hint") {
+      Tool(Icons.Bulb, if (s.last) t.freeHint else t.hints(app.user.hints), "hint") {
         val r = app.hint()
-        if (r == null) { if (app.user.hints <= 0) say(t.noHints) } else {
+        if (r == null) { if (!s.done) { if (app.ads.enabled) onNoHints() else say(t.noHints) } } else {
           hint = r; scope.launch { view.animateTo((24f * 3 / (r.radius * view.fit)).coerceIn(1.6f, 7f), r.bounds.center.let { Offset((it.x + r.label.x) / 2, (it.y + r.label.y) / 2) }) }
         }
       }
@@ -175,10 +182,10 @@ import kotlin.time.ExperimentalTime
   }
 
 /** Renk şeridi. Yardımlı bölümde boyanacak yeri kalanlar önde, bitenler sonda onay işaretiyle durur; yardımsız bölümde hepsi sırayla ve hep seçilebilir. */
-@Composable private fun Colors(s: Session) {
+@Composable private fun Colors(s: Session, counts: Boolean) {
   val p = LocalPalette.current; val list = rememberLazyListState(); val t = LocalStrings.current
   val order by remember(s) { derivedStateOf { s.left.indices.sortedBy { if (!s.assisted || s.left[it] > 0) it else it + 1000 } } }
-  val uses by remember(s) { derivedStateOf { if (s.counted) s.uses() else null } }
+  val uses by remember(s, counts) { derivedStateOf { if (counts) s.uses() else null } }
   LaunchedEffect(s, if (s.assisted) s.color else 0) { list.animateScrollToItem((order.indexOf(s.color) - 2).coerceAtLeast(0)) }
   LazyRow(state = list, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth().testTag("colors")) {
     items(order, { it }) { i ->
@@ -239,7 +246,7 @@ import kotlin.time.ExperimentalTime
           Text(if (finish != null) t.finished(app.name(no)) else app.name(no), type.h1, Modifier.weight(1f).padding(end = 12.dp).testTag("result_title"))
           Column(horizontalAlignment = Alignment.End) { Text(t.percent(app.accuracy(no)), type.h1, Modifier.testTag("score"), p.accent); Text(t.success, type.small, color = p.muted) }
         }
-        Text((if (assisted(no)) t.finishedText(total, app.info(no).renk) else if (wrong == 0) t.allRight else t.rightWrong(total - wrong, wrong)) + if (finish?.earned == true) " ${t.hintsEarned}." else "", type.body, Modifier.padding(top = 4.dp, bottom = 14.dp), p.muted)
+        Text((if (assisted(no)) t.finishedText(total, app.info(no).renk) else if (wrong == 0) t.allRight else t.rightWrong(total - wrong, wrong)) + if (finish != null && finish.earned > 0) " ${t.hintsEarned(finish.earned)}." else "", type.body, Modifier.padding(top = 4.dp, bottom = 14.dp), p.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           BigButton(t.replay, "replay", Modifier.weight(1f), Icons.Play, true) { if (s != null && !playing) { playing = true; run++ } }
           BigButton(t.share, "share", Modifier.weight(1f), Icons.Share, true) { if (s != null) app.share(card(s, app.name(no), type, measurer), t.shareText(app.name(no))) }
