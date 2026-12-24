@@ -30,6 +30,8 @@ interface Platform {
   /** Mağaza puanlama sayfası açılabiliyor mu (şimdilik yalnız iPhone ve mağaza numarası girilmişse) */
   val canRate: Boolean
   fun openRating()
+  /** Tarayıcıda açar (gizlilik ve destek sayfası) */
+  fun openUrl(url: String)
 }
 
 /** Durum çubuğu simgelerini temaya uydurur. */

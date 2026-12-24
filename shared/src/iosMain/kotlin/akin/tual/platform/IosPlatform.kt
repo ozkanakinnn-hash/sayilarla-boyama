@@ -93,10 +93,8 @@ object IosPlatform : Platform {
   /** App Store numarası `iosApp/project.yml` içindeki APP_STORE_ID; boşken düğme hiç görünmez. */
   private val storeId = (NSBundle.mainBundle.objectForInfoDictionaryKey("AppStoreID") as? String).orEmpty().trim()
   override val canRate = storeId.isNotEmpty()
-  override fun openRating() {
-    val url = NSURL.URLWithString("https://apps.apple.com/app/id$storeId?action=write-review") ?: return
-    UIApplication.sharedApplication.openURL(url, emptyMap<Any?, Any>(), null)
-  }
+  override fun openRating() = openUrl("https://apps.apple.com/app/id$storeId?action=write-review")
+  override fun openUrl(url: String) { UIApplication.sharedApplication.openURL(NSURL.URLWithString(url) ?: return, emptyMap<Any?, Any>(), null) }
 
   override fun shareImage(image: ImageBitmap, text: String) {
     val jpg = Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.JPEG, 93)?.bytes ?: return

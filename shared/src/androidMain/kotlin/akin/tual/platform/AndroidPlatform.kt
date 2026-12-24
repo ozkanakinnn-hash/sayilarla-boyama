@@ -60,6 +60,7 @@ class AndroidPlatform(private val context: Context, override val appVersion: Str
   // Android sürümü yayına hazırlanırken Play sayfası bağlanacak
   override val canRate = false
   override fun openRating() {}
+  override fun openUrl(url: String) { try { activity?.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (_: ActivityNotFoundException) { } }
 
   override fun shareImage(image: ImageBitmap, text: String) {
     runCatching {

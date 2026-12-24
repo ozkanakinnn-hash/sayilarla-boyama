@@ -61,6 +61,8 @@ const val LAST_PARTS = 5
 @OptIn(ExperimentalTime::class) fun nowMs() = Clock.System.now().toEpochMilliseconds()
 private fun two(n: Int) = n.toString().padStart(2, '0')
 
+/** Gizlilik ve destek sayfalarının adresi (store/web) */
+const val WEB = "https://ozkanakinnn-hash.github.io/Butcee/tual/"
 /** Puanlama düğmesi bu kadar farklı bölüm bitince çıkar */
 const val RATE_AFTER = 3
 
@@ -275,6 +277,9 @@ class AppState(val platform: Platform, private val scope: CoroutineScope, privat
   fun share(image: ImageBitmap, text: String) { ownTrip = true; platform.shareImage(image, text) }
 
   val showRate get() = platform.canRate && !user.rated && user.levels.count { it.value.finishes > 0 } >= RATE_AFTER
+  fun openPrivacy(lang: String) = visit(if (lang == "tr") "gizlilik.html" else "privacy-policy.html")
+  fun openSupport() = visit("support.html")
+  private fun visit(page: String) { ownTrip = true; platform.openUrl(WEB + page) }
   fun rate() { ownTrip = true; save(user.copy(rated = true)); platform.openRating() }
 
   /** Son parçalarda ücretsizdir. İpucu: seçili numaradan kalan en büyük boş parça, o numara bittiyse herhangi bir boş parça. İpucu yoksa null. */

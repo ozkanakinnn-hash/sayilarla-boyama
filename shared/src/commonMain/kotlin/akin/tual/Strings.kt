@@ -44,7 +44,7 @@ interface Strings {
   val again: String; val againAsk: String; val againText: String
   val settingsTitle: String; val paintGroup: String; val lookGroup: String; val aboutGroup: String
   val vibration: String; val theme: String; val themes: List<String>; val language: String; val systemLang: String
-  val version: String; val images: String; val imagesText: String; val licenses: String; val licensesText: String
+  val privacy: String; val support: String; val version: String; val images: String; val imagesText: String; val licenses: String; val licensesText: String
   val loadError: String; val retry: String
   fun regionState(filled: Int, total: Int): String
 }
@@ -101,6 +101,7 @@ object Tr : Strings {
   override val settingsTitle = "Ayarlar"; override val paintGroup = "Boyama"; override val lookGroup = "Ses ve görünüm"; override val aboutGroup = "Uygulama"
   override val vibration = "Titreşim"; override val theme = "Görünüm"; override val themes = listOf("Sistem", "Açık", "Koyu")
   override val language = "Dil"; override val systemLang = "Sistem"
+  override val privacy = "Gizlilik politikası"; override val support = "Yardım ve destek"
   override val version = "Sürüm"; override val images = "Resimler hakkında"; override val imagesText = "Oyundaki resimler Tual için yapay zekâ ile üretildi, tek tek seçildi ve boyama sayfasına dönüştürüldü."
   override val licenses = "Lisanslar"; override val licensesText = "Yazı tipleri: Gabarito ve Figtree (SIL Open Font License 1.1).\nSimgeler: Lucide (ISC lisansı).\nResim üretimi: Stable Diffusion XL 1.0 (CreativeML Open RAIL++-M)."
   override val loadError = "Resim açılamadı"; override val retry = "Yeniden dene"
@@ -159,6 +160,7 @@ object En : Strings {
   override val settingsTitle = "Settings"; override val paintGroup = "Painting"; override val lookGroup = "Sound and appearance"; override val aboutGroup = "App"
   override val vibration = "Vibration"; override val theme = "Appearance"; override val themes = listOf("System", "Light", "Dark")
   override val language = "Language"; override val systemLang = "System"
+  override val privacy = "Privacy policy"; override val support = "Help and support"
   override val version = "Version"; override val images = "About the pictures"; override val imagesText = "The pictures were generated with AI for Tual, then picked one by one and turned into coloring pages."
   override val licenses = "Licenses"; override val licensesText = "Fonts: Gabarito and Figtree (SIL Open Font License 1.1).\nIcons: Lucide (ISC License).\nImage generation: Stable Diffusion XL 1.0 (CreativeML Open RAIL++-M)."
   override val loadError = "The picture could not be opened"; override val retry = "Try again"

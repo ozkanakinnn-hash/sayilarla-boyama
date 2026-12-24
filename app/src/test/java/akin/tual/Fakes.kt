@@ -24,6 +24,8 @@ class FakePlatform(override var languageCode: String = "tr", var day: Int = 20_8
   override fun play(sound: Sound) { sounds += sound }
   override var canRate = true; var ratings = 0
   override fun openRating() { ratings++ }
+  val urls = mutableListOf<String>()
+  override fun openUrl(url: String) { urls += url }
   override fun shareImage(image: ImageBitmap, text: String) { shared = image }
 }
 

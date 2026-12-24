@@ -98,6 +98,11 @@ class ScreensTest : ScreenBase() {
     assertEquals(listOf(Stroke(right.index, 0)), app.session!!.order.toList())
   }
 
+  @Test fun `ayarlardan gizlilik ve destek sayfası açılır`() {
+    start(); tap("tab_settings"); rule.onNodeWithTag("set_privacy").performScrollTo().performClick(); rule.onNodeWithTag("set_support").performScrollTo().performClick()
+    assertEquals(listOf(WEB + "gizlilik.html", WEB + "support.html"), platform.urls)
+  }
+
   @Test fun `son parça boyanınca resim biter, ipucu kazanılır, galeriye girer`() {
     val n = 89; start(UserState(tutorialDone = true, freeTipDone = true, bareTipDone = true, levels = mapOf(1 to Progress(count = n - 1))), mapOf(1 to (0 until n - 1).toList())); tap("play"); waitSession()
     val s = app.session!!; val r = s.level.regions[n - 1]; assertEquals(r.color, s.color)

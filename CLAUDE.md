@@ -25,7 +25,7 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 - Bölüm dosyaları `arac/paketle.py` ile üretilir: `composeResources/files/bolum/BNN.tual` (parça sınırları, vektör), `BNN.webp` (boyanmış resim), `kNN`/`cNN` küçük resimler, `liste.json`. Elle değiştirme.
 - Kayıt: `user.json` (`UserState`; alan eklerken varsayılan ver, ad değiştirme) + bölüm başına `bolum-NN.txt` (boyama sırası; doğru "12", yanlış "12:5"). Parça sırası değişirse eski kayıtlar bozulur: yayından sonra `BNN.tual` yeniden üretilmez.
 - Metinler `Strings.kt` içinde Türkçe + İngilizce. `testTag` adları testlerin ve XCUITest'in ortak adıdır.
-- Bilerek yok: müzik, iCloud düğmesi, satın alma, "Bize yaz", gizlilik bağlantısı. Kimlik ve adresler gelmeden ölü düğme koyma (Apple 2.1).
+- Bilerek yok: müzik, iCloud düğmesi, satın alma. Ayarlar'daki gizlilik ve destek bağlantıları `WEB` adresine gider (sayfalar `store/web`, yayın yeri Butcee `gh-pages` dalı `tual/`). Kimlik ve adresler gelmeden ölü düğme koyma (Apple 2.1).
 - Simge `tasarim/simge/` (buz kraliçesi, yüzü boyalı; `logo.py 77 97` → `logo7.py` → `simge_yaz.py`).
 
 ```bash

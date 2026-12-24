@@ -195,6 +195,8 @@ private enum class Open { THEME, LANG, IMAGES, LICENSES }
       app.ads.privacyOptions?.let { form -> LinkRow(Icons.Shield, t.adChoices, null, "set_ads") { form() } }
       LinkRow(Icons.Images, t.images, null, "set_images") { show(Open.IMAGES) }
       LinkRow(Icons.Info, t.licenses, null, "set_licenses") { show(Open.LICENSES) }
+      LinkRow(Icons.Shield, t.privacy, null, "set_privacy") { app.openPrivacy(t.code) }
+      LinkRow(Icons.Help, t.support, null, "set_support") { app.openSupport() }
       ValueRow(Icons.Palette, t.version, app.platform.appVersion)
     }
   }
