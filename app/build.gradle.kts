@@ -11,7 +11,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "akin.ai6" // yayından sonra değişmez
+    applicationId = "akin.ai9" // yayından sonra değişmez
     minSdk = 24
     targetSdk = 36
     versionCode = prop("APP_VERSION_CODE").toInt()

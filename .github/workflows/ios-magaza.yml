@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       islem:
-        description: "durum = yalnız okur, kimlik = akin.ai6 kaydeder, magaza = bilgileri yazar"
+        description: "durum = yalnız okur, kimlik = akin.ai9 kaydeder, magaza = bilgileri yazar"
         required: true
         default: durum
         type: choice
@@ -22,7 +22,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-      BUNDLE_ID: akin.ai6
+      BUNDLE_ID: akin.ai9
       ISLEM: ${{ inputs.islem }}
     steps:
       - uses: actions/checkout@v5

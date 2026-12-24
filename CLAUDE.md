@@ -7,6 +7,7 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 - Bölüm ilerledikçe renk (16 → 48) ve parça (89 → 971) sayısı artar (`arac/seri.py`, `HEDEF`).
 - İlk 3 bölüm yardımlı (`ASSISTED_LEVELS`): seçili renk vurgulanır, renk bitince sıradakine geçilir, yanlış renk boyanmaz. 4–20. bölümlerde her rengin altında kaç yerde daha kullanılacağı yazar (`COUNTED_LEVELS`), 21'den sonra kapalıdır, oyuncu menüden ya da Ayarlar'dan açabilir (`showCounts`). Son 5 parça işaretlenir, ipucu ücretsiz olur (`LAST_PARTS`). 4. bölümden sonra vurgu ve yanlış uyarısı yok: oyuncu rengi ve parçayı kendi bulur, yanlış renk boyanır, sonuç yalnız bitişte başarı yüzdesiyle görülür. Renk şeridi, sayaç (yalnız yapılan boyamayı düşer), kalan sayısı, ses ve titreşim de yanlışı ele vermemeli.
 - Sesler kısık: `SOUND_VOLUME` telefon sesinin beşte biri.
+- İlk mağaza sürümü reklamsız (`clean`) çıkar, reklam ilk güncellemede açılır.
 - Reklam: 5 bölüm geçişinden sonra her iki geçişte tam ekran + 5 dakikadan uzun ayrılıktan dönüşte + ipucu bitince isteğe bağlı ödüllü (3 ipucu). Kod hazır, kapalı: `docs/REKLAM.md`. İleride: tek seferlik "Reklamsız" satışı. Boyarken reklam, alt şerit, can/bekleme ve haftalık abonelik yapılmaz: rakip yorumlarında silme sebebi bunlar.
 - Günün resmini o gün bitiren 1 ipucu alır.
 - "Bizi puanla, destek ol": yalnız iPhone, 3 bölümden sonra; `APP_STORE_ID` girilince görünür. Açılır pencereyle puan isteme (Apple 5.6.1).
@@ -21,7 +22,7 @@ Yetişkinler için sayılarla boyama oyunu. Hedef: iPhone (App Store), sonra And
 
 ## Uygulama
 - Compose Multiplatform: ekranlar ve mantık `shared/src/commonMain/kotlin/akin/tual`; `app/` Android kabuğu, `iosApp/` Swift kabuğu (XcodeGen; `.xcodeproj` ve `Info.plist` depoya girmez).
-- Paket ve bundle kimliği `akin.ai6` (yayından önce kullanıcıya teyit ettir, sonra değişmez). Sürüm `gradle.properties`.
+- Paket ve bundle kimliği `akin.ai9` (kullanıcı onayladı, yayından sonra değişmez; dolu olanlar: 2 Ezan, 3 İşimBu, 4 Waffle, 5 Makara, 6 Teşrif, 7 Nazarella, 8 Ayaz). Sürüm `gradle.properties`.
 - Bölüm dosyaları `arac/paketle.py` ile üretilir: `composeResources/files/bolum/BNN.tual` (parça sınırları, vektör), `BNN.webp` (boyanmış resim), `kNN`/`cNN` küçük resimler, `liste.json`. Elle değiştirme.
 - Kayıt: `user.json` (`UserState`; alan eklerken varsayılan ver, ad değiştirme) + bölüm başına `bolum-NN.txt` (boyama sırası; doğru "12", yanlış "12:5"). Parça sırası değişirse eski kayıtlar bozulur: yayından sonra `BNN.tual` yeniden üretilmez.
 - Metinler `Strings.kt` içinde Türkçe + İngilizce. `testTag` adları testlerin ve XCUITest'in ortak adıdır.

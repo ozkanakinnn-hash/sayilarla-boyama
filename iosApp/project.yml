@@ -32,7 +32,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: Boyadığın resmi paylaşım menüsünden Fotoğraflar'a kaydetmek için gerekir.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: akin.ai6
+        PRODUCT_BUNDLE_IDENTIFIER: akin.ai9
         PRODUCT_NAME: Tual
         # App Store Connect → App Information → Apple ID (yalnız rakam). Boşken "Bizi puanla" düğmesi görünmez.
         APP_STORE_ID: ""
@@ -56,7 +56,7 @@ targets:
     dependencies: [{ target: Tual }]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: akin.ai6.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: akin.ai9.uitests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
 schemes:

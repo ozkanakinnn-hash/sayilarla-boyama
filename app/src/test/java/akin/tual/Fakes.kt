@@ -45,6 +45,6 @@ val levelDir = File("../shared/src/commonMain/composeResources/files/bolum")
 fun initResources() {
   @Suppress("UNCHECKED_CAST")
   val c = Class.forName("org.jetbrains.compose.resources.AndroidContextProvider") as Class<android.content.ContentProvider>
-  val info = android.content.pm.ProviderInfo().apply { authority = "akin.ai6.resources.AndroidContextProvider" }
+  val info = android.content.pm.ProviderInfo().apply { authority = "akin.ai9.resources.AndroidContextProvider" }
   org.robolectric.Robolectric.buildContentProvider(c).create(info)
 }

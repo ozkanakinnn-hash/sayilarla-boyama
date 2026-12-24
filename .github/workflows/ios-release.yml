@@ -1,7 +1,7 @@
 # Tual iPhone: App Store Connect'e (TestFlight) imzalı yükleme. Mac ve iPhone gerekmez. İncelemeye GÖNDERMEZ.
 # Başlatma: Actions, bu iş akışı, Run workflow. Sürüm gradle.properties içindeki APP_VERSION_NAME'dir.
 # Sırlar: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (diğer uygulamalarla aynı değerler).
-# Uygulama kaydı yoksa UYGULAMA_KAYDI_YOK diye durur: App Store Connect, Apps, +, New App (Bundle ID akin.ai6).
+# Uygulama kaydı yoksa UYGULAMA_KAYDI_YOK diye durur: App Store Connect, Apps, +, New App (Bundle ID akin.ai9).
 name: iOS App Store yükleme
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
     runs-on: macos-15-intel        # macos-latest/macos-26 Kasım 2026'da sunucu alamadı
     timeout-minutes: 120
     env:
-      BUNDLE_IDS: akin.ai6
+      BUNDLE_IDS: akin.ai9
       BUNDLE_NAME: Tual
       REQUIRE_APP_RECORD: "1"
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
