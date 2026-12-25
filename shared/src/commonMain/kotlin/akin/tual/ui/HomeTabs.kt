@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -133,6 +135,8 @@ import kotlinx.datetime.number
 @Composable private fun Daily(app: AppState) {
   val p = LocalPalette.current; val t = LocalStrings.current; val type = LocalType.current; val today = app.platform.today(); val date = LocalDate.fromEpochDays(today); val wd = date.dayOfWeek.isoDayNumber - 1
   val no = app.daily(today); val done = app.isDone(no)
+  // resim, altındaki düğme kaydırmadan görünsün diye ekranın kalan yüksekliğine göre kırpılır
+  val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }.minus(525.dp).coerceIn(230.dp, 490.dp)
   Page(t.dailyTitle, "daily") {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
       for (i in 0..6) {
@@ -146,7 +150,7 @@ import kotlinx.datetime.number
       }
     }
     Spacer(Modifier.size(18.dp))
-    Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().aspectRatio(.82f).clip(RoundedCornerShape(24.dp)).border(1.5.dp, p.line, RoundedCornerShape(24.dp)).clickable(role = Role.Button) { app.open(no) }) { Current(app, no, Modifier.fillMaxSize()) }
+    Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().height(tall).clip(RoundedCornerShape(24.dp)).border(1.5.dp, p.line, RoundedCornerShape(24.dp)).clickable(role = Role.Button) { app.open(no) }) { Current(app, no, Modifier.fillMaxSize()) }
     Text(t.date(date.day, date.month.number, wd), type.h2, Modifier.padding(top = 16.dp)); Text("${app.name(no)}, ${t.meta(app.info(no).renk, app.info(no).parca)}", type.body, color = p.muted)
     Row(Modifier.padding(top = 6.dp, bottom = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icons.Flame, 18.dp, p.accent); Text(t.streak(streak(app.user.days, today).let { if (today in app.user.days || it > 1) it else 0 }), type.label) }
     if (!done) Row(Modifier.padding(bottom = 16.dp).testTag("daily_gift"), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Icons.Bulb, 18.dp, p.accent); Text(t.dailyGift, type.label) }
