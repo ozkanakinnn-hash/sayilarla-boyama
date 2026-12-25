@@ -88,3 +88,10 @@ Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yak�
 - Büyük ekranda 971 parça test makinesinde yavaş çizilir: bekleme süresi 60 sn.
 - Skia hatasını iPhone beklemeden Linux'ta aramak için: `commonMain` kaynaklarını `jvm()` hedefli geçici bir Compose Desktop projesine bağla, `runDesktopComposeUiTest` ile dene (ilk derleme 2 dk, sonra 15 sn).
 
+## İlk iPhone gönderimi (1.0.0, 25 Aralık 2026: ÇALIŞTI)
+- Sıra: simülatör denemesi → ekranlara gözle bak → `yukle` → `magaza` → (kullanıcı onayı) → `gonder <yapı no>`. Apple işlemesi yalnız 2-3 dk sürdü.
+- `magaza` yapıyı en çok 45 dk bekler: `yukle` arşivi bitirmeden başlatma, yoksa süresi dolar (yeniden başlatmak zararsız).
+- Mac sırası: `macos-15` 5-30 dk bekletti, `macos-15-intel` 3-13 dk. Intel'de hazırlık 8 dk + arşiv 18 dk. Sıra uzarsa ikisine birden koy, ilk geleni tut, ötekini iptal et.
+- Ana düğme, en büyük iPhone'da bile kaydırmadan görünmeli: Robolectric ekranında durum çubuğu ve alt boşluk olmadığından taşma orada görünmez, simülatör görüntüsünde bak.
+- App Privacy anketini yalnız kullanıcı yapar; reklamlı güncellemeden önce yanıtlar değişmeli.
+

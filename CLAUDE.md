@@ -41,4 +41,5 @@ iPhone derlemesi: Actions → "iOS derleme ve deneme" (elle) ya da `iosApp/DENEM
 
 ## Durum
 - İlk 50 bölüm hazır ve gözle kontrol edildi: `bolumler/50_bolum.jpg`. Arayüz taslağı: `tasarim/arayuz.jpg` (10 ekran).
-- Uygulamanın ilk sürümü yazıldı; mağazaya henüz gönderilmedi.
+- 1.0.0 (yapı 8, reklamsız) 25 Aralık 2026'da App Store incelemesine gönderildi. Yayın elle: onaydan sonra kullanıcı App Store Connect'te **Release This Version** düğmesine basar.
+- Bundan sonra `BNN.tual` yeniden üretilmez: parça sırası değişirse oyuncuların kaydı bozulur.
