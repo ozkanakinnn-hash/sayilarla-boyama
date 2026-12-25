@@ -76,3 +76,15 @@ Soyut çiçek/kart simgesi beğenilmedi. Beğenilen: oyunun kendi resminden yak�
 - `workflow_dispatch` varsayılan olmayan dalda çalışmaz; ISLEM dosyasına `push` tetikleyicisi çalışır.
 - Boş `akin.aiN` numarasını kod aramasıyla değil `durum` ile bul: hesaptaki bütün kimlikleri yazar.
 - Uygulama kaydı (New App) ve App Privacy API ile yapılamaz; ikisini kullanıcı yapar. Önce `kimlik` çalışmalı ki listede çıksın.
+
+## Bozuk resim onarımı (yapay zekâ hataları)
+- 50 resmi tek tek büyütüp el, ayak, göz, alet ve yarım nesne ara. Bozuk olanı baştan üretme, yalnız bozuk yeri düzelt (`arac/onar.py`, `arac/el_at.py`).
+- SDXL ile yerel yeniden çizim yalnız sade zeminde iyi (atlıkarınca). Bacak, yüz ve küçük nesnede ikinci bir yüz, yarım bacak, bulanık kare çıkarır: bir denemede olmazsa uzatma, elle düzelt.
+- Elle yol: aynı resimdeki sağlam parçayı kopyala, döndür, küçült, ait olduğu yere asıl uzvun **arkasında** kalacak maskeyle yapıştır; dört açıyı yan yana dene, en doğalını seç. Boyama sayfası küçük kusuru zaten örter.
+- Onarımdan sonra `seri.py N` + `paketle.py N`; parça ve renk sayısı `liste.json` ile aynı kalmalı.
+
+## Mağaza görselleri
+- `StoreShotsTest` ham ekranı, `arac/magaza.py` çerçeve ve başlığı yapar. Yarı boyalı yüz ürkütücü durur: portreyi yüzden dışa doğru boya. Resim ortası boşsa yakın ekranda kullanma.
+- Büyük ekranda 971 parça test makinesinde yavaş çizilir: bekleme süresi 60 sn.
+- Skia hatasını iPhone beklemeden Linux'ta aramak için: `commonMain` kaynaklarını `jvm()` hedefli geçici bir Compose Desktop projesine bağla, `runDesktopComposeUiTest` ile dene (ilk derleme 2 dk, sonra 15 sn).
+
