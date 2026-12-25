@@ -6,7 +6,11 @@ final class FlowTests: XCTestCase {
 
   private func find(_ tag: String, _ wait: TimeInterval = 40) -> XCUIElement {
     let e = app.descendants(matching: .any).matching(identifier: tag).firstMatch
-    XCTAssertTrue(e.waitForExistence(timeout: wait), "\(tag) görünmedi")
+    if !e.waitForExistence(timeout: wait) { // neden görünmediği günlükten anlaşılsın
+      shot("hata-\(tag)")
+      try? "durum \(app.state.rawValue)\n\(app.debugDescription)".write(toFile: "/tmp/tual-ios/hata.txt", atomically: true, encoding: .utf8)
+      XCTFail("\(tag) görünmedi")
+    }
     return e
   }
 
